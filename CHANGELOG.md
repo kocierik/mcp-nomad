@@ -13,6 +13,10 @@ All notable changes to this project are documented here. This project adheres to
 
 ### Fixed
 
+- `drain_node` sent its deadline in seconds where Nomad expects nanoseconds, so allocations were stopped at once. `0` or omitted means no deadline; negative values, which Nomad treats as a forced drain, are rejected.
+- IDs and names are escaped in Nomad API paths. Before, `stop_job` on `app#1` stopped `app`. Paths with `.` or `..` segments are rejected.
+- `create_variable` keeps the other keys of an existing variable instead of deleting them. It now needs `read` permission on the path, except with `cas: 0`.
+- `create_sentinel_policy` sends the scope, enforcement level and policy code, which were dropped.
 - Decode variable `Items` and metadata from Nomad responses, put CAS in query parameters, and reject unsupported variable lock operations before sending requests.
 - Decode job history from the `Versions` response envelope and preserve namespace and region query handling.
 - Embed README and LICENSE in installed binaries, validate resource URIs and namespaces, and report a consistent server version and stable startup time.

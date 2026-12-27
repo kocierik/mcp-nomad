@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"net/url"
 
 	"github.com/kocierik/mcp-nomad/types"
 )
@@ -25,7 +26,7 @@ func (c *NomadClient) ListSentinelPolicies(ctx context.Context) ([]types.Sentine
 
 // GetSentinelPolicy retrieves a specific Sentinel policy by name
 func (c *NomadClient) GetSentinelPolicy(ctx context.Context, name string) (types.SentinelPolicy, error) {
-	path := fmt.Sprintf("sentinel/policy/%s", name)
+	path := fmt.Sprintf("sentinel/policy/%s", url.PathEscape(name))
 
 	respBody, err := c.makeRequest(ctx, "GET", path, nil, nil)
 	if err != nil {
@@ -42,14 +43,14 @@ func (c *NomadClient) GetSentinelPolicy(ctx context.Context, name string) (types
 
 // CreateSentinelPolicy creates a new Sentinel policy
 func (c *NomadClient) CreateSentinelPolicy(ctx context.Context, policy types.SentinelPolicy) error {
-	path := fmt.Sprintf("sentinel/policy/%s", policy.Name)
+	path := fmt.Sprintf("sentinel/policy/%s", url.PathEscape(policy.Name))
 	_, err := c.makeRequest(ctx, "POST", path, nil, policy)
 	return err
 }
 
 // DeleteSentinelPolicy deletes a Sentinel policy
 func (c *NomadClient) DeleteSentinelPolicy(ctx context.Context, name string) error {
-	path := fmt.Sprintf("sentinel/policy/%s", name)
+	path := fmt.Sprintf("sentinel/policy/%s", url.PathEscape(name))
 	_, err := c.makeRequest(ctx, "DELETE", path, nil, nil)
 	return err
 }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"net/url"
 	"strings"
 
 	"github.com/kocierik/mcp-nomad/types"
@@ -11,7 +12,7 @@ import (
 
 // GetAllocation returns the details of an allocation
 func (c *NomadClient) GetAllocation(ctx context.Context, allocID string) (types.Allocation, error) {
-	path := fmt.Sprintf("allocation/%s", allocID)
+	path := fmt.Sprintf("allocation/%s", url.PathEscape(allocID))
 
 	var alloc types.Allocation
 	err := c.get(ctx, path, &alloc)
@@ -51,7 +52,7 @@ func (c *NomadClient) StopAllocation(ctx context.Context, allocationID string) e
 	if allocationID == "" {
 		return fmt.Errorf("allocation ID is required")
 	}
-	path := fmt.Sprintf("allocation/%s/stop", allocationID)
+	path := fmt.Sprintf("allocation/%s/stop", url.PathEscape(allocationID))
 	_, err := c.makeRequest(ctx, "POST", path, nil, nil)
 	return err
 }

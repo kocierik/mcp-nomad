@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
+	"net/url"
 	"strconv"
 
 	"github.com/kocierik/mcp-nomad/types"
@@ -14,6 +15,11 @@ type variableRequestPayload struct {
 	Path      string            `json:"Path,omitempty"`
 	Namespace string            `json:"Namespace,omitempty"`
 	Items     map[string]string `json:"Items,omitempty"`
+}
+
+// variableAPIPath escapes a variable path but keeps "/", which separates its segments.
+func variableAPIPath(path string) string {
+	return "var/" + (&url.URL{Path: path}).EscapedPath()
 }
 
 // ListVariables lists variables in the specified namespace
@@ -53,7 +59,7 @@ func (c *NomadClient) ListVariables(ctx context.Context, namespace, prefix strin
 
 // GetVariable retrieves a specific variable by path
 func (c *NomadClient) GetVariable(ctx context.Context, path, namespace string) (types.Variable, error) {
-	apiPath := fmt.Sprintf("var/%s", path)
+	apiPath := variableAPIPath(path)
 
 	queryParams := make(map[string]string)
 	AddNomadNamespaceQuery(queryParams, namespace)
@@ -72,13 +78,13 @@ func (c *NomadClient) GetVariable(ctx context.Context, path, namespace string) (
 	return variable, nil
 }
 
-// CreateVariable creates a new variable
+// CreateVariable writes a variable, replacing all of its items
 func (c *NomadClient) CreateVariable(ctx context.Context, variable types.Variable, namespace string, cas int, lockOperation string) error {
 	if lockOperation != "" {
 		return fmt.Errorf("unsupported lock operation %q: lease payload is not supported", lockOperation)
 	}
 
-	apiPath := fmt.Sprintf("var/%s", variable.Path)
+	apiPath := variableAPIPath(variable.Path)
 
 	requestBody := variableRequestPayload{}
 	if variable.Value != "" {
@@ -141,7 +147,7 @@ func (c *NomadClient) DeleteVariable(ctx context.Context, path, namespace string
 
 // DeleteVariableCAS deletes a variable by path with an optional exact CAS query parameter.
 func (c *NomadClient) DeleteVariableCAS(ctx context.Context, path, namespace string, cas *uint64) error {
-	apiPath := fmt.Sprintf("var/%s", path)
+	apiPath := variableAPIPath(path)
 
 	queryParams := make(map[string]string)
 	AddNomadNamespaceQuery(queryParams, namespace)

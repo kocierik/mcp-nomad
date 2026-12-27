@@ -45,7 +45,8 @@ func RegisterNodeTools(s *server.MCPServer, nomadClient utils.NodeAPI, logger *l
 			mcp.Description("Enable or disable drain mode"),
 		),
 		mcp.WithNumber("deadline",
-			mcp.Description("Deadline in seconds for the drain operation (default: -1, no deadline)"),
+			mcp.Min(0),
+			mcp.Description("Seconds before remaining allocations are force-stopped (default: 0, no deadline)"),
 		),
 	)
 	s.AddTool(drainNodeTool, DrainNodeHandler(nomadClient, logger))

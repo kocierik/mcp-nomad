@@ -233,7 +233,7 @@ func registerVariablePrompts(s *server.MCPServer) {
 				return nil, fmt.Errorf("path is required for create action")
 			}
 			messages = append(messages, mcp.NewPromptMessage("assistant", mcp.NewTextContent(
-				fmt.Sprintf("Use **create_variable**: path %q, namespace %q, key/value from user; respect CAS / lock_operation if they mention concurrency.", path, namespace),
+				fmt.Sprintf("Use **create_variable**: path %q, namespace %q, key/value from user; other keys of the variable are kept; pass cas if they mention concurrency.", path, namespace),
 			)))
 		case "delete":
 			if path == "" {

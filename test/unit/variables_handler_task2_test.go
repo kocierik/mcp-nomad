@@ -81,6 +81,9 @@ func TestCreateVariableHandler_CASLargeIntegerPreserved(t *testing.T) {
 	var gotCAS int
 	var gotVar types.Variable
 	mock := &mocks.MockNomadClient{}
+	mock.GetVariableFunc = func(context.Context, string, string) (types.Variable, error) {
+		return types.Variable{ModifyIndex: 9007199254740993}, nil
+	}
 	mock.CreateVariableFunc = func(_ context.Context, variable types.Variable, namespace string, cas int, lockOperation string) error {
 		gotCAS = cas
 		gotVar = variable
@@ -168,7 +171,8 @@ func TestCreateVariableHandler_CASOmitted(t *testing.T) {
 	require.NoError(t, err)
 	require.False(t, res.IsError)
 	assert.Equal(t, 0, gotCAS)
-	assert.Nil(t, gotVar.CAS)
+	require.NotNil(t, gotVar.CAS, "an omitted cas must still protect against concurrent changes")
+	assert.Equal(t, uint64(0), *gotVar.CAS)
 }
 
 func TestCreateVariableHandler_CASPositive(t *testing.T) {
@@ -177,6 +181,9 @@ func TestCreateVariableHandler_CASPositive(t *testing.T) {
 	var gotCAS int
 	var gotVar types.Variable
 	mock := &mocks.MockNomadClient{}
+	mock.GetVariableFunc = func(context.Context, string, string) (types.Variable, error) {
+		return types.Variable{ModifyIndex: 7}, nil
+	}
 	mock.CreateVariableFunc = func(_ context.Context, variable types.Variable, namespace string, cas int, lockOperation string) error {
 		gotCAS = cas
 		gotVar = variable
@@ -211,6 +218,9 @@ func TestCreateVariableHandler_CASLargeIntegerPreservedFromWireJSON(t *testing.T
 	var gotCAS int
 	var gotVar types.Variable
 	mock := &mocks.MockNomadClient{}
+	mock.GetVariableFunc = func(context.Context, string, string) (types.Variable, error) {
+		return types.Variable{ModifyIndex: 9007199254740993}, nil
+	}
 	mock.CreateVariableFunc = func(_ context.Context, variable types.Variable, _ string, cas int, _ string) error {
 		gotCAS = cas
 		gotVar = variable

@@ -3,6 +3,7 @@ package utils
 import (
 	"context"
 	"fmt"
+	"net/url"
 	"strings"
 )
 
@@ -39,7 +40,7 @@ func (c *NomadClient) GetAllocationLogs(ctx context.Context, allocID, task, logT
 	}
 
 	// Make request to Nomad API
-	path := fmt.Sprintf("client/fs/logs/%s", allocID)
+	path := fmt.Sprintf("client/fs/logs/%s", url.PathEscape(allocID))
 	respBody, err := c.makeRequest(ctx, "GET", path, queryParams, nil)
 	if err != nil {
 		return "", fmt.Errorf("failed to get allocation logs: %v", err)

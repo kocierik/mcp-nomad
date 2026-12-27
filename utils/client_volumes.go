@@ -39,7 +39,7 @@ func (c *NomadClient) ListVolumes(ctx context.Context, nodeID string, pluginID s
 
 // GetVolume retrieves a specific host volume
 func (c *NomadClient) GetVolume(ctx context.Context, volumeID string) (*types.Volume, error) {
-	path := fmt.Sprintf("/v1/volume/host/%s", volumeID)
+	path := fmt.Sprintf("/v1/volume/host/%s", url.PathEscape(volumeID))
 	var volume types.Volume
 	if err := c.get(ctx, path, &volume); err != nil {
 		return nil, fmt.Errorf("error getting volume: %v", err)
@@ -50,7 +50,7 @@ func (c *NomadClient) GetVolume(ctx context.Context, volumeID string) (*types.Vo
 
 // DeleteVolume deletes a host volume
 func (c *NomadClient) DeleteVolume(ctx context.Context, volumeID string) error {
-	path := fmt.Sprintf("/v1/volume/host/%s/delete", volumeID)
+	path := fmt.Sprintf("/v1/volume/host/%s/delete", url.PathEscape(volumeID))
 	if err := c.delete(ctx, path); err != nil {
 		return fmt.Errorf("error deleting volume: %v", err)
 	}
@@ -93,7 +93,7 @@ func (c *NomadClient) ListVolumeClaims(ctx context.Context, namespace string, cl
 
 // DeleteVolumeClaim deletes a volume claim
 func (c *NomadClient) DeleteVolumeClaim(ctx context.Context, claimID string) error {
-	path := fmt.Sprintf("/v1/volumes/claim/%s", claimID)
+	path := fmt.Sprintf("/v1/volumes/claim/%s", url.PathEscape(claimID))
 	if err := c.delete(ctx, path); err != nil {
 		return fmt.Errorf("error deleting volume claim: %v", err)
 	}

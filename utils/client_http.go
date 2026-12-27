@@ -33,6 +33,13 @@ func applyRegionFromEnvironment(query url.Values, queryKeys map[string]bool) {
 // makeRequest is a helper function to make HTTP requests to the Nomad API.
 func (c *NomadClient) makeRequest(ctx context.Context, method, path string, queryParams map[string]string, body interface{}) ([]byte, error) {
 	rel := normalizeAPIPath(path)
+	// Escaping leaves "." and ".." intact, and Nomad would resolve them to another endpoint.
+	pathOnly, _, _ := strings.Cut(rel, "?")
+	for _, segment := range strings.Split(pathOnly, "/") {
+		if segment == "." || segment == ".." {
+			return nil, fmt.Errorf("invalid Nomad API path %q", rel)
+		}
+	}
 	base := strings.TrimSuffix(c.address, "/")
 	baseURL := fmt.Sprintf("%s/v1/%s", base, rel)
 
