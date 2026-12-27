@@ -166,7 +166,7 @@ test.AssertJSONEqual(t, expectedJSON, actualJSON)
 Tests are automatically run on:
 - Push to main/develop branches
 - Pull requests
-- Go **1.26.2** only (pinned in `go.mod` and `.github/workflows/test.yml` for a consistent toolchain in CI/releases)
+- Go **1.26.12** only (pinned in `go.mod` and `.github/workflows/test.yml` for a consistent toolchain in CI/releases)
 - Node.js launcher tests via `node --test packages/npm-mcp-nomad/index.test.js`
 
 ### GitHub Actions Workflow
