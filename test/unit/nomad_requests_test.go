@@ -174,8 +174,10 @@ func TestCreateVariableHandler_KeepsOtherKeys(t *testing.T) {
 
 func TestCreateSentinelPolicyHandler_SendsWholePolicy(t *testing.T) {
 	arguments := func() map[string]interface{} {
-		return map[string]interface{}{"name": "p", "description": "d", "scope": "submit-job",
-			"enforcement_level": "advisory", "policy": "main = rule { true }"}
+		return map[string]interface{}{
+			"name": "p", "description": "d", "scope": "submit-job",
+			"enforcement_level": "advisory", "policy": "main = rule { true }",
+		}
 	}
 	client, requests := recordingNomad(t, nil)
 	handler := tools.CreateSentinelPolicyHandler(client, testLogger())

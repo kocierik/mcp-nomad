@@ -230,7 +230,7 @@ func CreateVariableHandler(client utils.VariableAPI, logger *log.Logger) func(co
 		if explicitCAS == nil || *explicitCAS != 0 {
 			current, err := client.GetVariable(ctx, arguments.Path, namespace)
 			var httpErr *utils.NomadHTTPError
-			if err != nil && !(errors.As(err, &httpErr) && httpErr.StatusCode == http.StatusNotFound) {
+			if err != nil && (!errors.As(err, &httpErr) || httpErr.StatusCode != http.StatusNotFound) {
 				logger.Printf("Error reading variable before update: %v", err)
 				return mcp.NewToolResultErrorFromErr("Failed to read the current variable, nothing was written", err), nil
 			}
