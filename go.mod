@@ -1,6 +1,6 @@
 module github.com/kocierik/mcp-nomad
 
-go 1.26.2
+go 1.26.12
 
 require (
 	github.com/mark3labs/mcp-go v1.10.0
