@@ -17,14 +17,6 @@ func TestAddNomadNamespaceQuery(t *testing.T) {
 	assert.Equal(t, "staging", q["namespace"])
 }
 
-func TestJobVersionsNamespaceQuerySuffix(t *testing.T) {
-	t.Parallel()
-	assert.Equal(t, "", JobVersionsNamespaceQuerySuffix(""))
-	assert.Equal(t, "", JobVersionsNamespaceQuerySuffix(NomadDefaultNamespace))
-	assert.Equal(t, "?namespace=staging", JobVersionsNamespaceQuerySuffix("staging"))
-	assert.Equal(t, "?namespace=my%2Fns", JobVersionsNamespaceQuerySuffix("my/ns"))
-}
-
 func TestEffectiveToolNamespace(t *testing.T) {
 	t.Run("explicit beats env", func(t *testing.T) {
 		t.Setenv("NOMAD_NAMESPACE", "from-env")

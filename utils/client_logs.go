@@ -7,8 +7,11 @@ import (
 	"strings"
 )
 
-// GetAllocationLogs retrieves logs from a specific task in an allocation
-func (c *NomadClient) GetAllocationLogs(ctx context.Context, allocID, task, logType string, follow bool, tail, offset int64) (string, error) {
+const defaultTailLines = 100
+
+// GetAllocationLogs retrieves logs from a specific task in an allocation: the last tail lines, or
+// everything after offset bytes when only offset is set. With neither, the last 100 lines.
+func (c *NomadClient) GetAllocationLogs(ctx context.Context, allocID, task, logType string, tail, offset int64) (string, error) {
 	if allocID == "" {
 		return "", fmt.Errorf("allocation ID is required")
 	}
@@ -23,10 +26,13 @@ func (c *NomadClient) GetAllocationLogs(ctx context.Context, allocID, task, logT
 
 	// Build query parameters
 	queryParams := map[string]string{
-		"task":   task,
-		"type":   logType,
-		"follow": fmt.Sprintf("%v", follow),
-		"plain":  "true",
+		"task":  task,
+		"type":  logType,
+		"plain": "true",
+	}
+
+	if tail <= 0 && offset <= 0 {
+		tail = defaultTailLines
 	}
 
 	// If tail is specified, we want to read from the end
@@ -48,7 +54,7 @@ func (c *NomadClient) GetAllocationLogs(ctx context.Context, allocID, task, logT
 
 	// If tail was specified, we need to process the response to get the correct number of lines
 	if tail > 0 {
-		lines := strings.Split(string(respBody), "\n")
+		lines := strings.Split(strings.TrimSuffix(string(respBody), "\n"), "\n")
 		if len(lines) > int(tail) {
 			// Take only the last 'tail' lines
 			lines = lines[len(lines)-int(tail):]

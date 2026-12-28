@@ -24,11 +24,6 @@ type ResourceOptions struct {
 	StartTime      time.Time
 }
 
-// RegisterResources registers all resources with the MCP server
-func RegisterResources(s *server.MCPServer, nomadClient utils.DynamicResourcesNomad, logger *log.Logger) {
-	RegisterResourcesWithOptions(s, nomadClient, logger, ResourceOptions{})
-}
-
 func RegisterResourcesWithOptions(s *server.MCPServer, nomadClient utils.DynamicResourcesNomad, logger *log.Logger, options ResourceOptions) {
 	if options.StartTime.IsZero() {
 		options.StartTime = time.Now().UTC()
@@ -274,7 +269,7 @@ func registerDynamicResources(s *server.MCPServer, nomadClient utils.DynamicReso
 			return nil, fmt.Errorf("no tasks found in allocation")
 		}
 
-		allocLogs, err := nomadClient.GetAllocationLogs(ctx, allocID, taskName, "stderr", false, 100, 0)
+		allocLogs, err := nomadClient.GetAllocationLogs(ctx, allocID, taskName, "stderr", 100, 0)
 		if err != nil {
 			logger.Printf("Error getting allocation logs: %v", err)
 			return nil, err
@@ -358,16 +353,16 @@ func registerDynamicResources(s *server.MCPServer, nomadClient utils.DynamicReso
 		// Extract resource information
 		resources := map[string]interface{}{
 			"cpu": map[string]interface{}{
-				"total":    node.Resources.CPU,
-				"reserved": node.Reserved.CPU,
+				"total":    node.NodeResources.CPU.CPUShares,
+				"reserved": node.ReservedResources.CPU.CPUShares,
 			},
 			"memory": map[string]interface{}{
-				"total":    node.Resources.MemoryMB,
-				"reserved": node.Reserved.MemoryMB,
+				"total":    node.NodeResources.Memory.MemoryMB,
+				"reserved": node.ReservedResources.Memory.MemoryMB,
 			},
 			"disk": map[string]interface{}{
-				"total":    node.Resources.DiskMB,
-				"reserved": node.Reserved.DiskMB,
+				"total":    node.NodeResources.Disk.DiskMB,
+				"reserved": node.ReservedResources.Disk.DiskMB,
 			},
 		}
 

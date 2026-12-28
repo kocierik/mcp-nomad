@@ -108,7 +108,7 @@ func TestLiveNomad_JobHistoryAndPurge(t *testing.T) {
     }
   }
 }`, jobID)
-	mustSucceed(t, s, "run_job", map[string]any{"job_spec": spec, "detach": true})
+	mustSucceed(t, s, "run_job", map[string]any{"job_spec": spec})
 
 	job := liveObject(t, mustSucceed(t, s, "get_job", map[string]any{"job_id": jobID}))
 	if job["ID"] != jobID {
@@ -146,6 +146,92 @@ func TestLiveNomad_StopJobTargetsExactID(t *testing.T) {
 		}
 	}
 	mustSucceed(t, s, "get_job", map[string]any{"job_id": base})
+}
+
+// Checks fields that hand-written types once lost, against real responses.
+func TestLiveNomad_ResponsesAreComplete(t *testing.T) {
+	s := liveNomadServer(t, false)
+	jobID := fmt.Sprintf("mcp-it-%d", time.Now().UnixNano())
+	t.Cleanup(func() { callToolResult(t, s, "stop_job", map[string]any{"job_id": jobID, "purge": true}) })
+	mustSucceed(t, s, "run_job", map[string]any{"job_spec": fmt.Sprintf(`job %q {
+  group "g" {
+    network {
+      port "http" {}
+    }
+    service {
+      name     = "mcp-it"
+      port     = "http"
+      provider = "nomad"
+    }
+    task "t" {
+      driver = "raw_exec"
+      config {
+        command = "/bin/sh"
+        args    = ["-c", "seq 1 300; sleep 60"]
+      }
+      template {
+        data        = "x"
+        destination = "local/x"
+        wait {
+          min = "1s"
+          max = "2s"
+        }
+      }
+      resources {
+        cpu    = 20
+        memory = 16
+      }
+    }
+  }
+}`, jobID)})
+
+	job := liveObject(t, mustSucceed(t, s, "get_job", map[string]any{"job_id": jobID}))
+	if job["Namespace"] != "default" || job["Version"] == nil {
+		t.Fatalf("get_job must return every field, got %v", job)
+	}
+
+	var services []any
+	for deadline := time.Now().Add(20 * time.Second); len(services) == 0 && time.Now().Before(deadline); time.Sleep(200 * time.Millisecond) {
+		services, _ = liveObject(t, mustSucceed(t, s, "get_job_services", map[string]any{"job_id": jobID}))["items"].([]any)
+	}
+	if len(services) != 1 {
+		t.Fatalf("expected one registered service, got %v", services)
+	}
+	service := services[0].(map[string]any)
+	if service["ServiceName"] != "mcp-it" || service["Address"] == "" || service["Port"] == json.Number("0") {
+		t.Fatalf("incomplete service: %v", service)
+	}
+
+	found := false
+	deployments, _ := liveObject(t, mustSucceed(t, s, "list_deployments", map[string]any{}))["items"].([]any)
+	for _, item := range deployments {
+		deployment := item.(map[string]any)
+		if deployment["JobID"] != jobID {
+			continue
+		}
+		found = true
+		details := liveObject(t, mustSucceed(t, s, "get_deployment", map[string]any{"deployment_id": deployment["id"]}))
+		if groups, _ := details["TaskGroups"].(map[string]any); groups["g"] == nil {
+			t.Fatalf("deployment without task groups: %v", details)
+		}
+	}
+	if !found {
+		t.Fatalf("no deployment lists job %s: %v", jobID, deployments)
+	}
+
+	var logs struct{ Logs string }
+	for deadline := time.Now().Add(10 * time.Second); !strings.HasSuffix(logs.Logs, "300") && time.Now().Before(deadline); time.Sleep(200 * time.Millisecond) {
+		result := callToolResult(t, s, "get_allocation_logs", map[string]any{"allocation_id": service["AllocID"], "task": "t"})
+		_ = json.Unmarshal([]byte(firstText(t, result)), &logs)
+	}
+	if lines := strings.Split(logs.Logs, "\n"); len(lines) != 100 || lines[99] != "300" {
+		t.Fatalf("expected the last 100 lines, got %d", len(lines))
+	}
+
+	if resources := readText(t, s, "nomad://nodes/"+service["NodeID"].(string)+"/resources"); strings.Contains(resources, `"total": 0`) {
+		t.Fatalf("node resources must not be zero: %s", resources)
+	}
+	mustSucceed(t, s, "list_volumes", map[string]any{})
 }
 
 func TestLiveNomad_ReadOnlyDiscovery(t *testing.T) {

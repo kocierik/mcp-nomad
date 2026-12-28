@@ -99,14 +99,14 @@ func TestClient_EscapesIdentifiersInPaths(t *testing.T) {
 		"GET /v1/deployment/" + escaped:                 func(c *utils.NomadClient) { _, _ = c.GetDeployment(ctx, id) },
 		"GET /v1/node/" + escaped:                       func(c *utils.NomadClient) { _, _ = c.GetNode(ctx, id) },
 		"POST /v1/node/" + escaped + "/drain":           func(c *utils.NomadClient) { _, _ = c.DrainNode(ctx, id, true, 0) },
-		"POST /v1/node/" + escaped + "/eligibility":     func(c *utils.NomadClient) { _, _ = c.EligibilityNode(ctx, id, "eligible") },
+		"POST /v1/node/" + escaped + "/eligibility":     func(c *utils.NomadClient) { _ = c.EligibilityNode(ctx, id, "eligible") },
 		"POST /v1/allocation/" + escaped + "/stop":      func(c *utils.NomadClient) { _ = c.StopAllocation(ctx, id) },
 		"DELETE /v1/namespace/" + escaped:               func(c *utils.NomadClient) { _ = c.DeleteNamespace(ctx, id) },
 		"DELETE /v1/acl/token/" + escaped:               func(c *utils.NomadClient) { _ = c.DeleteACLToken(ctx, id) },
 		"DELETE /v1/acl/policy/" + escaped:              func(c *utils.NomadClient) { _ = c.DeleteACLPolicy(ctx, id) },
 		"DELETE /v1/acl/role/" + escaped:                func(c *utils.NomadClient) { _ = c.DeleteACLRole(ctx, id) },
 		"DELETE /v1/sentinel/policy/" + escaped:         func(c *utils.NomadClient) { _ = c.DeleteSentinelPolicy(ctx, id) },
-		"DELETE /v1/volume/host/" + escaped + "/delete": func(c *utils.NomadClient) { _ = c.DeleteVolume(ctx, id) },
+		"DELETE /v1/volume/host/" + escaped + "/delete": func(c *utils.NomadClient) { _ = c.DeleteVolume(ctx, id, "") },
 		"DELETE /v1/var/a%231%3Fx=y/z":                  func(c *utils.NomadClient) { _ = c.DeleteVariable(ctx, id, "", 0) },
 	} {
 		t.Run(want, func(t *testing.T) {

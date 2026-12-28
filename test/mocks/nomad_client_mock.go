@@ -28,7 +28,7 @@ type MockNomadClient struct {
 	// Job methods
 	ListJobsFunc             func(context.Context, string, string) ([]types.JobSummary, error)
 	GetJobFunc               func(context.Context, string, string) (types.Job, error)
-	RunJobFunc               func(context.Context, string, bool) (map[string]interface{}, error)
+	RunJobFunc               func(context.Context, string) (map[string]interface{}, error)
 	StopJobFunc              func(context.Context, string, string, bool) (map[string]interface{}, error)
 	ScaleTaskGroupFunc       func(context.Context, string, string, int, string) error
 	ListJobAllocationsFunc   func(context.Context, string, string) ([]types.Allocation, error)
@@ -36,24 +36,24 @@ type MockNomadClient struct {
 	GetEvaluationFunc        func(context.Context, string, string) (types.Evaluation, error)
 	ListJobDeploymentsFunc   func(context.Context, string, string) ([]types.JobDeployment, error)
 	GetJobSummaryFunc        func(context.Context, string, string) (types.JobSummary, error)
-	ListJobServicesFunc      func(context.Context, string, string) ([]types.Service, error)
+	ListJobServicesFunc      func(context.Context, string, string) ([]types.ServiceRegistration, error)
 	GetJobVersionsFunc       func(context.Context, string, string) ([]types.Job, error)
 	ListDeploymentsFunc      func(context.Context, string) ([]types.DeploymentSummary, error)
 	GetDeploymentFunc        func(context.Context, string) (types.Deployment, error)
-	ListVolumesFunc          func(context.Context, string, string, string, int, string) ([]types.Volume, error)
-	GetVolumeFunc            func(context.Context, string) (*types.Volume, error)
-	DeleteVolumeFunc         func(context.Context, string) error
+	ListVolumesFunc          func(context.Context, string, string) ([]types.Volume, error)
+	GetVolumeFunc            func(context.Context, string, string, string) (types.Volume, error)
+	DeleteVolumeFunc         func(context.Context, string, string) error
 	ListNodesFunc            func(context.Context, string) ([]types.NodeSummary, error)
 	GetNodeFunc              func(context.Context, string) (types.Node, error)
 	DrainNodeFunc            func(context.Context, string, bool, int64) (string, error)
-	EligibilityNodeFunc      func(context.Context, string, string) (types.NodeSummary, error)
+	EligibilityNodeFunc      func(context.Context, string, string) error
 	ListNamespacesFunc       func(context.Context) ([]types.Namespace, error)
 	CreateNamespaceFunc      func(context.Context, types.Namespace) error
 	DeleteNamespaceFunc      func(context.Context, string) error
 	ListAllocationsFunc      func(context.Context, string, string) ([]types.Allocation, error)
 	GetAllocationFunc        func(context.Context, string) (types.Allocation, error)
 	StopAllocationFunc       func(context.Context, string) error
-	GetAllocationLogsFunc    func(context.Context, string, string, string, bool, int64, int64) (string, error)
+	GetAllocationLogsFunc    func(context.Context, string, string, string, int64, int64) (string, error)
 	ListVariablesFunc        func(context.Context, string, string, string, int, string) ([]types.Variable, error)
 	GetVariableFunc          func(context.Context, string, string) (types.Variable, error)
 	CreateVariableFunc       func(context.Context, types.Variable, string, int, string) error
@@ -95,9 +95,9 @@ func (m *MockNomadClient) GetJob(ctx context.Context, jobID, namespace string) (
 	return types.Job{}, nil
 }
 
-func (m *MockNomadClient) RunJob(ctx context.Context, jobSpec string, detach bool) (map[string]interface{}, error) {
+func (m *MockNomadClient) RunJob(ctx context.Context, jobSpec string) (map[string]interface{}, error) {
 	if m.RunJobFunc != nil {
-		return m.RunJobFunc(ctx, jobSpec, detach)
+		return m.RunJobFunc(ctx, jobSpec)
 	}
 	return map[string]interface{}{}, nil
 }
@@ -151,7 +151,7 @@ func (m *MockNomadClient) GetJobSummary(ctx context.Context, jobID, namespace st
 	return types.JobSummary{}, nil
 }
 
-func (m *MockNomadClient) ListJobServices(ctx context.Context, jobID, namespace string) ([]types.Service, error) {
+func (m *MockNomadClient) ListJobServices(ctx context.Context, jobID, namespace string) ([]types.ServiceRegistration, error) {
 	if m.ListJobServicesFunc != nil {
 		return m.ListJobServicesFunc(ctx, jobID, namespace)
 	}
@@ -179,23 +179,23 @@ func (m *MockNomadClient) GetDeployment(ctx context.Context, deploymentID string
 	return types.Deployment{}, nil
 }
 
-func (m *MockNomadClient) ListVolumes(ctx context.Context, nodeID string, pluginID string, nextToken string, perPage int, filter string) ([]types.Volume, error) {
+func (m *MockNomadClient) ListVolumes(ctx context.Context, volumeType, namespace string) ([]types.Volume, error) {
 	if m.ListVolumesFunc != nil {
-		return m.ListVolumesFunc(ctx, nodeID, pluginID, nextToken, perPage, filter)
+		return m.ListVolumesFunc(ctx, volumeType, namespace)
 	}
 	return []types.Volume{}, nil
 }
 
-func (m *MockNomadClient) GetVolume(ctx context.Context, volumeID string) (*types.Volume, error) {
+func (m *MockNomadClient) GetVolume(ctx context.Context, volumeType, volumeID, namespace string) (types.Volume, error) {
 	if m.GetVolumeFunc != nil {
-		return m.GetVolumeFunc(ctx, volumeID)
+		return m.GetVolumeFunc(ctx, volumeType, volumeID, namespace)
 	}
 	return nil, nil
 }
 
-func (m *MockNomadClient) DeleteVolume(ctx context.Context, volumeID string) error {
+func (m *MockNomadClient) DeleteVolume(ctx context.Context, volumeID, namespace string) error {
 	if m.DeleteVolumeFunc != nil {
-		return m.DeleteVolumeFunc(ctx, volumeID)
+		return m.DeleteVolumeFunc(ctx, volumeID, namespace)
 	}
 	return nil
 }
@@ -221,11 +221,11 @@ func (m *MockNomadClient) DrainNode(ctx context.Context, nodeID string, enable b
 	return "", nil
 }
 
-func (m *MockNomadClient) EligibilityNode(ctx context.Context, nodeID string, eligible string) (types.NodeSummary, error) {
+func (m *MockNomadClient) EligibilityNode(ctx context.Context, nodeID string, eligible string) error {
 	if m.EligibilityNodeFunc != nil {
 		return m.EligibilityNodeFunc(ctx, nodeID, eligible)
 	}
-	return types.NodeSummary{}, nil
+	return nil
 }
 
 func (m *MockNomadClient) ListNamespaces(ctx context.Context) ([]types.Namespace, error) {
@@ -277,9 +277,9 @@ func (m *MockNomadClient) MakeRequest(ctx context.Context, method, path string, 
 	return []byte{}, nil
 }
 
-func (m *MockNomadClient) GetAllocationLogs(ctx context.Context, allocID, task, logType string, follow bool, tail, offset int64) (string, error) {
+func (m *MockNomadClient) GetAllocationLogs(ctx context.Context, allocID, task, logType string, tail, offset int64) (string, error) {
 	if m.GetAllocationLogsFunc != nil {
-		return m.GetAllocationLogsFunc(ctx, allocID, task, logType, follow, tail, offset)
+		return m.GetAllocationLogsFunc(ctx, allocID, task, logType, tail, offset)
 	}
 	return "", nil
 }
@@ -441,10 +441,3 @@ func (m *MockNomadClient) ListClusterPeers(ctx context.Context) ([]byte, error) 
 func (m *MockNomadClient) SetToken(token string) {
 	m.token = token
 }
-
-func (m *MockNomadClient) GetToken() string {
-	return m.token
-}
-
-func (m *MockNomadClient) SetDefaultTailLines(lines int) error { return nil }
-func (m *MockNomadClient) GetDefaultTailLines() int            { return 100 }

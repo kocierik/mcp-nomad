@@ -27,14 +27,11 @@ func RegisterLogTools(s *server.MCPServer, nomadClient utils.LogAPI, logger *log
 			mcp.Description("The type of logs to retrieve (stdout or stderr, default: stdout)"),
 			mcp.Enum("stdout", "stderr"),
 		),
-		mcp.WithBoolean("follow",
-			mcp.Description("Whether to follow/tail the logs (default: false)"),
-		),
 		mcp.WithNumber("tail",
-			mcp.Description("Number of lines to show from the end (default: 100, 0 means use default)"),
+			mcp.Description("Number of lines to show from the end (default: 100, unless offset is set)"),
 		),
 		mcp.WithNumber("offset",
-			mcp.Description("The offset to start reading from (ignored if tail is specified)"),
+			mcp.Description("Byte offset to read from, up to the end of the log (ignored if tail is specified)"),
 		),
 	)
 	s.AddTool(getAllocationLogsTool, GetAllocationLogsHandler(nomadClient, logger))
@@ -63,11 +60,6 @@ func GetAllocationLogsHandler(client utils.LogAPI, logger *log.Logger) func(cont
 			logType = lt
 		}
 
-		follow := false
-		if f, ok := arguments["follow"].(bool); ok {
-			follow = f
-		}
-
 		tail := int64(0)
 		if t, ok := arguments["tail"].(float64); ok {
 			tail = int64(t)
@@ -78,7 +70,7 @@ func GetAllocationLogsHandler(client utils.LogAPI, logger *log.Logger) func(cont
 			offset = int64(o)
 		}
 
-		logs, err := client.GetAllocationLogs(ctx, allocID, task, logType, follow, tail, offset)
+		logs, err := client.GetAllocationLogs(ctx, allocID, task, logType, tail, offset)
 		if err != nil {
 			logger.Printf("Error getting allocation logs: %v", err)
 			return mcp.NewToolResultErrorFromErr("Failed to get allocation logs", err), nil

@@ -1,7 +1,6 @@
 package utils
 
 import (
-	"net/url"
 	"os"
 	"strings"
 )
@@ -16,14 +15,6 @@ func AddNomadNamespaceQuery(query map[string]string, namespace string) {
 		return
 	}
 	query["namespace"] = namespace
-}
-
-// JobVersionsNamespaceQuerySuffix returns `?namespace=...` for job version endpoints when not default (URL-encoded).
-func JobVersionsNamespaceQuerySuffix(namespace string) string {
-	if namespace == "" || namespace == NomadDefaultNamespace {
-		return ""
-	}
-	return "?namespace=" + url.QueryEscape(namespace)
 }
 
 // EffectiveToolNamespace resolves the namespace MCP tools send to Nomad REST calls:

@@ -46,13 +46,10 @@ func RegisterJobTools(s *server.MCPServer, nomadClient utils.JobAPI, logger *log
 
 	// Run job tool
 	runJobTool := mcp.NewTool("run_job",
-		mcp.WithDescription("Run a new job or update an existing job"),
+		mcp.WithDescription("Run a new job or update an existing job. Returns the evaluation ID without waiting for the deployment"),
 		mcp.WithString("job_spec",
 			mcp.Required(),
 			mcp.Description("The job specification in HCL or JSON format"),
-		),
-		mcp.WithBoolean("detach",
-			mcp.Description("Return immediately instead of monitoring deployment"),
 		),
 	)
 	s.AddTool(runJobTool, RunJobHandler(nomadClient, logger))
@@ -293,12 +290,7 @@ func RunJobHandler(client utils.JobAPI, logger *log.Logger) func(context.Context
 			return mcp.NewToolResultError("job_spec is required"), nil
 		}
 
-		detach := false
-		if d, ok := arguments["detach"].(bool); ok {
-			detach = d
-		}
-
-		result, err := client.RunJob(ctx, jobSpec, detach)
+		result, err := client.RunJob(ctx, jobSpec)
 		if err != nil {
 			logger.Printf("Error running job: %v", err)
 			return mcp.NewToolResultErrorFromErr("Failed to run job", err), nil

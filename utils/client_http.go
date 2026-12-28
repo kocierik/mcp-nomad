@@ -113,8 +113,3 @@ func (c *NomadClient) get(ctx context.Context, path string, result interface{}) 
 	}
 	return json.Unmarshal(respBody, result)
 }
-
-func (c *NomadClient) delete(ctx context.Context, path string) error {
-	_, err := c.makeRequest(ctx, "DELETE", path, nil, nil)
-	return err
-}

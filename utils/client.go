@@ -9,10 +9,8 @@ import (
 	"crypto/tls"
 	"crypto/x509"
 	"fmt"
-	"io"
 	"net/http"
 	"os"
-	"path/filepath"
 	"strings"
 	"time"
 )
@@ -21,10 +19,9 @@ import (
 // It provides methods for managing jobs, deployments, namespaces, nodes, allocations,
 // variables, volumes, and ACL tokens.
 type NomadClient struct {
-	address          string
-	token            string
-	httpClient       *http.Client
-	DefaultTailLines int // Default number of lines to show when tailing logs
+	address    string
+	token      string
+	httpClient *http.Client
 }
 
 // NewNomadClient creates a new Nomad client with the specified address and token.
@@ -42,6 +39,11 @@ func NewNomadClient(address, token string) (*NomadClient, error) {
 		return nil, fmt.Errorf("nomad address is required")
 	}
 
+	tlsConfig, err := buildTLSConfig()
+	if err != nil {
+		return nil, err
+	}
+
 	// Create the client
 	client := &NomadClient{
 		address: address,
@@ -49,14 +51,13 @@ func NewNomadClient(address, token string) (*NomadClient, error) {
 		httpClient: &http.Client{
 			Timeout: 30 * time.Second,
 			Transport: &http.Transport{
-				TLSClientConfig: buildTLSConfig(),
+				TLSClientConfig: tlsConfig,
 			},
 		},
-		DefaultTailLines: 100, // Default to showing last 100 lines
 	}
 
 	// Test the connection
-	_, err := client.makeRequest(context.Background(), "GET", "status/leader", nil, nil)
+	_, err = client.makeRequest(context.Background(), "GET", "status/leader", nil, nil)
 	if err != nil {
 		return nil, fmt.Errorf("failed to connect to Nomad server: %w", err)
 	}
@@ -69,39 +70,23 @@ func (c *NomadClient) SetToken(token string) {
 	c.token = token
 }
 
-// GetToken returns the current ACL token
-func (c *NomadClient) GetToken() string {
-	return c.token
-}
-
-// SetDefaultTailLines sets the default number of lines to show when tailing logs
-func (c *NomadClient) SetDefaultTailLines(lines int) error {
-	if lines <= 0 {
-		return fmt.Errorf("number of lines must be positive")
-	}
-	c.DefaultTailLines = lines
-	return nil
-}
-
-// GetDefaultTailLines returns the current default number of lines for log tailing
-func (c *NomadClient) GetDefaultTailLines() int {
-	return c.DefaultTailLines
-}
-
 // buildTLSConfig constructs a *tls.Config from the standard NOMAD_* TLS environment
 // variables, matching the behavior of the official Nomad CLI and Go SDK.
-func buildTLSConfig() *tls.Config {
+func buildTLSConfig() (*tls.Config, error) {
 	cfg := &tls.Config{
 		MinVersion: tls.VersionTLS12,
 	}
 
-	if caFile := os.Getenv("NOMAD_CACERT"); caFile != "" {
-		if caPEM, ok := readCACertPEM(caFile); ok {
-			pool := x509.NewCertPool()
-			if pool.AppendCertsFromPEM(caPEM) {
-				cfg.RootCAs = pool
-			}
+	if caFile := strings.TrimSpace(os.Getenv("NOMAD_CACERT")); caFile != "" {
+		caPEM, err := os.ReadFile(caFile) // #nosec G304 G703 -- path chosen by the operator, as in the Nomad CLI
+		if err != nil {
+			return nil, fmt.Errorf("NOMAD_CACERT: %w", err)
 		}
+		pool := x509.NewCertPool()
+		if !pool.AppendCertsFromPEM(caPEM) {
+			return nil, fmt.Errorf("NOMAD_CACERT: no PEM certificate found in %s", caFile)
+		}
+		cfg.RootCAs = pool
 	}
 
 	if os.Getenv("NOMAD_SKIP_VERIFY") == "true" {
@@ -113,50 +98,17 @@ func buildTLSConfig() *tls.Config {
 	}
 
 	// Support client certificates for mutual TLS (matching Nomad CLI behavior)
-	if certFile := os.Getenv("NOMAD_CLIENT_CERT"); certFile != "" {
-		if keyFile := os.Getenv("NOMAD_CLIENT_KEY"); keyFile != "" {
-			cert, err := tls.LoadX509KeyPair(certFile, keyFile)
-			if err == nil {
-				cfg.Certificates = []tls.Certificate{cert}
-			}
-		}
+	certFile, keyFile := os.Getenv("NOMAD_CLIENT_CERT"), os.Getenv("NOMAD_CLIENT_KEY")
+	if (certFile == "") != (keyFile == "") {
+		return nil, fmt.Errorf("NOMAD_CLIENT_CERT and NOMAD_CLIENT_KEY must be set together")
 	}
-
-	return cfg
-}
-
-// readCACertPEM reads the PEM at path from NOMAD_CACERT using os.Root so the open is
-// confined to the parent directory (same file as Nomad CLI, without path components in "file name").
-func readCACertPEM(caPath string) ([]byte, bool) {
-	p := filepath.Clean(strings.TrimSpace(caPath))
-	if p == "" || p == "." {
-		return nil, false
-	}
-	var err error
-	if !filepath.IsAbs(p) {
-		p, err = filepath.Abs(p)
+	if certFile != "" {
+		cert, err := tls.LoadX509KeyPair(certFile, keyFile)
 		if err != nil {
-			return nil, false
+			return nil, fmt.Errorf("NOMAD_CLIENT_CERT/NOMAD_CLIENT_KEY: %w", err)
 		}
+		cfg.Certificates = []tls.Certificate{cert}
 	}
-	dir := filepath.Dir(p)
-	base := filepath.Base(p)
-	if base == "" || base == "." || base == ".." {
-		return nil, false
-	}
-	root, err := os.OpenRoot(dir)
-	if err != nil {
-		return nil, false
-	}
-	defer root.Close()
-	f, err := root.Open(base)
-	if err != nil {
-		return nil, false
-	}
-	defer func() { _ = f.Close() }()
-	b, err := io.ReadAll(f)
-	if err != nil {
-		return nil, false
-	}
-	return b, true
+
+	return cfg, nil
 }

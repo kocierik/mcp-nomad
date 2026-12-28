@@ -6,8 +6,8 @@ The following versions of **mcp-nomad** are currently supported with security up
 
 | Version | Supported |
 | ------- | --------- |
-| 0.3.x   | ✅        |
-| < 0.3   | ❌        |
+| 0.4.x   | ✅        |
+| < 0.4   | ❌        |
 
 > Only the latest minor release line receives security updates. Users are strongly encouraged to upgrade to the most recent version.
 

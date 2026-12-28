@@ -7,10 +7,8 @@ All notable changes to this project are documented here. This project adheres to
 ### Security
 
 - Build with Go `1.26.12` (was `1.26.2`), which fixes known vulnerabilities in the Go standard library.
-- HTTP transports require a separate `MCP_TOKEN` before connecting to Nomad. Missing or invalid bearer credentials are rejected; the MCP bearer is never forwarded as a Nomad ACL token.
-- HTTP listeners bind to loopback by default. Origin validation uses exact canonical origins, including standard ports and IPv6 loopback, and rejects ambiguous or malformed headers.
-- Variable CAS inputs are validated without lossy numeric coercion. Explicit CAS zero is never silently downgraded to an unconditional operation.
-- Resolved all 15 Dependabot / `pnpm audit` findings in the local MCP Inspector stack (`scripts/inspector`) with same-major overrides for `zod`, `vite`, `source-map-js`, `hono`, `@hono/node-server` and `fast-uri`. The tool is pinned to pnpm 10, because pnpm 11+ no longer reads `package.json` overrides, and `run.sh` now builds the whole `main` package.
+- `-read-only` no longer returns the `SecretID` of ACL tokens. `get_variable` still returns variable values.
+- An unreadable or invalid `NOMAD_CACERT`, `NOMAD_CLIENT_CERT` or `NOMAD_CLIENT_KEY` stops the server at startup instead of being ignored. The client certificate and key must be set together.
 
 ### Fixed
 
@@ -18,6 +16,39 @@ All notable changes to this project are documented here. This project adheres to
 - IDs and names are escaped in Nomad API paths. Before, `stop_job` on `app#1` stopped `app`. Paths with `.` or `..` segments are rejected.
 - `create_variable` keeps the other keys of an existing variable instead of deleting them. It now needs `read` permission on the path, except with `cas: 0`.
 - `create_sentinel_policy` sends the scope, enforcement level and policy code, which were dropped.
+- `get_job` and the job spec and history resources return the job exactly as Nomad sends it. Before, they failed on templates with a `wait` block and dropped fields such as `Namespace`, `Version` and `Constraints`. Task `Env` is now included.
+- `list_deployments`, `get_deployment`, `get_job_services`, ACL roles and policies, and the node resources resource no longer return empty or zero fields.
+- `list_nodes` applies its `status` filter, and nodes show `SchedulingEligibility`.
+- `eligibility_node` returns a confirmation message instead of an empty node.
+- `list_volumes` lists host and CSI volumes with their ID and type; `list_volumes` and `get_volume` accept `type`, and all volume tools use `namespace`.
+- `get_allocation_logs` returns the last 100 lines by default instead of the whole log.
+- Tools without required arguments can be called without `arguments`.
+- `run_job` accepts JSON already wrapped as `{"Job": {...}}`.
+- `create_acl_role` and `create_acl_token` accept several policies as a list or a comma-separated string.
+- Source, `go install` and npm builds report their real version instead of `0.3.2`.
+
+### Changed
+
+- Updated `github.com/mark3labs/mcp-go` to `v1.10.0`.
+- JSON keys that were always empty are renamed to match Nomad: `job_id` to `JobID` and `task_groups` to `TaskGroups` in deployments, `create_index` and `modify_index` to `CreateIndex` and `ModifyIndex` in ACL roles and policies, `Parameterized` to `ParameterizedJob` in jobs.
+
+### Removed
+
+- `follow` in `get_allocation_logs`, which always timed out, and `detach` in `run_job`, which had no effect. Clients that still send them are not rejected.
+- The `resources.subscribe` capability, which was announced but never implemented.
+- Unused exported Go functions and types.
+
+## [0.4.0] — 2026-11-04
+
+### Security
+
+- HTTP transports require a separate `MCP_TOKEN` before connecting to Nomad. Missing or invalid bearer credentials are rejected; the MCP bearer is never forwarded as a Nomad ACL token.
+- HTTP listeners bind to loopback by default. Origin validation uses exact canonical origins, including standard ports and IPv6 loopback, and rejects ambiguous or malformed headers.
+- Variable CAS inputs are validated without lossy numeric coercion. Explicit CAS zero is never silently downgraded to an unconditional operation.
+- Resolved all 15 Dependabot / `pnpm audit` findings in the local MCP Inspector stack (`scripts/inspector`) with same-major overrides for `zod`, `vite`, `source-map-js`, `hono`, `@hono/node-server` and `fast-uri`. The tool is pinned to pnpm 10, because pnpm 11+ no longer reads `package.json` overrides, and `run.sh` now builds the whole `main` package.
+
+### Fixed
+
 - Decode variable `Items` and metadata from Nomad responses, put CAS in query parameters, and reject unsupported variable lock operations before sending requests.
 - Decode job history from the `Versions` response envelope and preserve namespace and region query handling.
 - Embed README and LICENSE in installed binaries, validate resource URIs and namespaces, and report a consistent server version and stable startup time.
@@ -42,7 +73,7 @@ All notable changes to this project are documented here. This project adheres to
 - README and development docs now use `go run .` for local execution and no longer document a nonexistent `-nomad-addr` flag.
 - `Makefile` test targets now cover root and key packages (`.`, `utils`, `types`, `tools`, `prompts`, plus `test/unit`).
 - `Makefile docker-run` now binds HTTP transport on `0.0.0.0` explicitly and forwards `NOMAD_ADDR`, `NOMAD_TOKEN`, `MCP_TOKEN`, and `MCP_ALLOWED_ORIGINS` from the caller environment.
-- CI test workflow now runs the npm launcher test command and configures Node.js in the test job while keeping Go pinned.
+- CI test workflow now runs the npm launcher test command and configures Node.js in the test job while keeping Go pinned at `1.26.2`.
 - CI uses golangci-lint v2 (migrated configuration) and a pinned gosec release instead of `@master`, with GitHub Actions updated off the deprecated Node 20 runtime. The previously failing lint and security jobs now pass locally.
 - Renamed `types.NodeResourcesDetail` CPU fields to `CPU`, `CPUShares` and `TotalCPUCores`; JSON field names are unchanged.
 
@@ -124,7 +155,8 @@ Dependabot merges in this timeframe include [#12](https://github.com/kocierik/mc
 
 ---
 
-[Unreleased]: https://github.com/kocierik/mcp-nomad/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/kocierik/mcp-nomad/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/kocierik/mcp-nomad/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/kocierik/mcp-nomad/compare/v0.2.9...v0.3.0
 [0.2.9]: https://github.com/kocierik/mcp-nomad/compare/v0.2.8...v0.2.9
 [0.2.8]: https://github.com/kocierik/mcp-nomad/compare/v0.2.7...v0.2.8

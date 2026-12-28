@@ -67,7 +67,7 @@ Other ways to install; then use `"command": "mcp-nomad"` with the same `env`:
 | Sentinel | `list_sentinel_policies`, `get_sentinel_policy` | `create_sentinel_policy`, `delete_sentinel_policy` |
 | Cluster | `get_cluster_leader`, `list_cluster_peers`, `list_regions` | |
 
-With `-read-only` the write column is not available at all. Whatever the mode, the Nomad ACLs attached to `NOMAD_TOKEN` decide what is actually allowed: use a token with only the permissions you want the assistant to have.
+With `-read-only` the write column is not available at all. Whatever the mode, the Nomad ACLs attached to `NOMAD_TOKEN` decide what is actually allowed: use a token with only the permissions you want the assistant to have. Read tools can still show secrets the token can read, such as variable values and task environment variables; only the `SecretID` of ACL tokens is hidden.
 
 The server also provides resources (job specs and history, node status, allocation status and logs) and prompts.
 

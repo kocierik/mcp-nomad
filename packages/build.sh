@@ -3,7 +3,8 @@
 # Exit on error
 set -e
 
-VERSION="1.1.0"
+VERSION=$(grep -Po '"version": "\K[^"]*' ./packages/npm-mcp-nomad/package.json)
+LDFLAGS="-X main.version=${VERSION} -X main.goVersion=$(go env GOVERSION)"
 BINARY_NAME="mcp-nomad"
 
 # Check if Go is installed
@@ -39,9 +40,9 @@ for target in "${!TARGETS[@]}"; do
     mkdir -p "$OUTPUT_DIR"
     # MUST pass GOOS/GOARCH into the child process — shell assignments are not inherited by default.
     if [[ "$GOOS" == "windows" ]]; then
-        GOOS="$GOOS" GOARCH="$GOARCH" CGO_ENABLED=0 go build -o "${OUTPUT_DIR}/${BINARY_NAME}.exe" .
+        GOOS="$GOOS" GOARCH="$GOARCH" CGO_ENABLED=0 go build -ldflags "$LDFLAGS" -o "${OUTPUT_DIR}/${BINARY_NAME}.exe" .
     else
-        GOOS="$GOOS" GOARCH="$GOARCH" CGO_ENABLED=0 go build -o "${OUTPUT_DIR}/${BINARY_NAME}" .
+        GOOS="$GOOS" GOARCH="$GOARCH" CGO_ENABLED=0 go build -ldflags "$LDFLAGS" -o "${OUTPUT_DIR}/${BINARY_NAME}" .
     fi
 done
 

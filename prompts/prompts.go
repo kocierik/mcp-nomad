@@ -54,7 +54,7 @@ func registerJobPrompts(s *server.MCPServer) {
 		case "list":
 			messages = append(messages, mcp.NewPromptMessage("assistant", mcp.NewTextContent(
 				fmt.Sprintf("Use **list_jobs** with namespace %q and optional status (pending, running, dead). "+
-					"If the user needs full job objects, follow with **get_job** per ID. Explain ListJobs may return enriched summaries when the server merges stub+summary+get.", namespace),
+					"If the user needs full job objects, follow with **get_job** per ID.", namespace),
 			)))
 		case "get":
 			if jobID == "" {
@@ -65,7 +65,7 @@ func registerJobPrompts(s *server.MCPServer) {
 			)))
 		case "run":
 			messages = append(messages, mcp.NewPromptMessage("assistant", mcp.NewTextContent(
-				"Use **run_job** with job_spec (HCL or JSON) and optional detach. After success, mention EvalID / modify index if returned; suggest get_job or list_jobs to verify.",
+				"Use **run_job** with job_spec (HCL or JSON). The tool does not wait for the deployment. After success, mention EvalID / modify index if returned; suggest get_job or list_jobs to verify.",
 			)))
 		case "stop":
 			if jobID == "" {

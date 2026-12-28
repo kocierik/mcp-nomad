@@ -133,16 +133,14 @@ func TestNomadClient_RunJob(t *testing.T) {
 	tests := []struct {
 		name           string
 		jobSpec        string
-		detach         bool
-		mockFunc       func(context.Context, string, bool) (map[string]interface{}, error)
+		mockFunc       func(context.Context, string) (map[string]interface{}, error)
 		expectedResult map[string]interface{}
 		expectedError  string
 	}{
 		{
 			name:    "successful run job",
 			jobSpec: testdata.SampleJobSpecs["simple"],
-			detach:  false,
-			mockFunc: func(_ context.Context, jobSpec string, detach bool) (map[string]interface{}, error) {
+			mockFunc: func(_ context.Context, jobSpec string) (map[string]interface{}, error) {
 				return map[string]interface{}{
 					"EvalID":         "eval-123",
 					"JobModifyIndex": 1,
@@ -157,8 +155,7 @@ func TestNomadClient_RunJob(t *testing.T) {
 		{
 			name:    "run job with detach",
 			jobSpec: testdata.SampleJobSpecs["simple"],
-			detach:  true,
-			mockFunc: func(_ context.Context, jobSpec string, detach bool) (map[string]interface{}, error) {
+			mockFunc: func(_ context.Context, jobSpec string) (map[string]interface{}, error) {
 				return map[string]interface{}{
 					"EvalID": "eval-456",
 				}, nil
@@ -171,8 +168,7 @@ func TestNomadClient_RunJob(t *testing.T) {
 		{
 			name:    "invalid job spec",
 			jobSpec: testdata.SampleJobSpecs["invalid"],
-			detach:  false,
-			mockFunc: func(_ context.Context, jobSpec string, detach bool) (map[string]interface{}, error) {
+			mockFunc: func(_ context.Context, jobSpec string) (map[string]interface{}, error) {
 				return nil, errors.New("invalid job specification")
 			},
 			expectedResult: nil,
@@ -185,7 +181,7 @@ func TestNomadClient_RunJob(t *testing.T) {
 			mockClient := &mocks.MockNomadClient{}
 			mockClient.RunJobFunc = tt.mockFunc
 
-			result, err := mockClient.RunJob(context.Background(), tt.jobSpec, tt.detach)
+			result, err := mockClient.RunJob(context.Background(), tt.jobSpec)
 
 			if tt.expectedError != "" {
 				require.Error(t, err)
@@ -260,10 +256,9 @@ func TestNomadClient_GetAllocationLogs(t *testing.T) {
 		allocID       string
 		task          string
 		logType       string
-		follow        bool
 		tail          int64
 		offset        int64
-		mockFunc      func(context.Context, string, string, string, bool, int64, int64) (string, error)
+		mockFunc      func(context.Context, string, string, string, int64, int64) (string, error)
 		expectedLogs  string
 		expectedError string
 	}{
@@ -272,10 +267,9 @@ func TestNomadClient_GetAllocationLogs(t *testing.T) {
 			allocID: "alloc-1",
 			task:    "nginx",
 			logType: "stdout",
-			follow:  false,
 			tail:    0,
 			offset:  0,
-			mockFunc: func(_ context.Context, allocID, task, logType string, follow bool, tail, offset int64) (string, error) {
+			mockFunc: func(_ context.Context, allocID, task, logType string, tail, offset int64) (string, error) {
 				return testdata.SampleLogs["nginx_stdout"], nil
 			},
 			expectedLogs:  testdata.SampleLogs["nginx_stdout"],
@@ -286,10 +280,9 @@ func TestNomadClient_GetAllocationLogs(t *testing.T) {
 			allocID: "alloc-1",
 			task:    "nginx",
 			logType: "stdout",
-			follow:  false,
 			tail:    2,
 			offset:  0,
-			mockFunc: func(_ context.Context, allocID, task, logType string, follow bool, tail, offset int64) (string, error) {
+			mockFunc: func(_ context.Context, allocID, task, logType string, tail, offset int64) (string, error) {
 				// Simulate tail functionality
 				lines := []string{
 					"2024-01-01T10:00:02Z [INFO] Server started on port 80",
@@ -305,10 +298,9 @@ func TestNomadClient_GetAllocationLogs(t *testing.T) {
 			allocID: "alloc-1",
 			task:    "nginx",
 			logType: "stdout",
-			follow:  false,
 			tail:    0,
 			offset:  0,
-			mockFunc: func(_ context.Context, allocID, task, logType string, follow bool, tail, offset int64) (string, error) {
+			mockFunc: func(_ context.Context, allocID, task, logType string, tail, offset int64) (string, error) {
 				return "", errors.New("allocation not found")
 			},
 			expectedLogs:  "",
@@ -321,7 +313,7 @@ func TestNomadClient_GetAllocationLogs(t *testing.T) {
 			mockClient := &mocks.MockNomadClient{}
 			mockClient.GetAllocationLogsFunc = tt.mockFunc
 
-			logs, err := mockClient.GetAllocationLogs(context.Background(), tt.allocID, tt.task, tt.logType, tt.follow, tt.tail, tt.offset)
+			logs, err := mockClient.GetAllocationLogs(context.Background(), tt.allocID, tt.task, tt.logType, tt.tail, tt.offset)
 
 			if tt.expectedError != "" {
 				require.Error(t, err)

@@ -3,28 +3,32 @@ package types
 
 // NodeSummary represents a summary of a Nomad node
 type NodeSummary struct {
-	ID         string `json:"id"`
-	Name       string `json:"name"`
-	Status     string `json:"status"`
-	Datacenter string `json:"datacenter"`
-	NodeClass  string `json:"NodeClass"`
-	NodePool   string `json:"NodePool"`
+	ID                    string `json:"id"`
+	Name                  string `json:"name"`
+	Status                string `json:"status"`
+	Datacenter            string `json:"datacenter"`
+	NodeClass             string `json:"NodeClass"`
+	NodePool              string `json:"NodePool"`
+	Drain                 bool   `json:"Drain"`
+	SchedulingEligibility string `json:"SchedulingEligibility"`
 }
 
 // Node represents a detailed view of a Nomad node
 type Node struct {
-	ID            string                `json:"id"`
-	Name          string                `json:"name"`
-	Status        string                `json:"status"`
-	Datacenter    string                `json:"datacenter"`
-	Drain         bool                  `json:"drain"`
-	Drivers       map[string]DriverInfo `json:"drivers"`
-	Resources     NodeResources         `json:"resources"`
-	Reserved      NodeResources         `json:"reserved"`
-	NodeClass     string                `json:"NodeClass"`
-	NodeResources NodeResourcesDetail   `json:"NodeResources"`
-	NodePool      string                `json:"NodePool"`
-	Meta          map[string]string     `json:"meta"`
+	ID                    string                `json:"id"`
+	Name                  string                `json:"name"`
+	Status                string                `json:"status"`
+	Datacenter            string                `json:"datacenter"`
+	Drain                 bool                  `json:"drain"`
+	Drivers               map[string]DriverInfo `json:"drivers"`
+	Resources             NodeResources         `json:"resources"`
+	Reserved              NodeResources         `json:"reserved"`
+	NodeClass             string                `json:"NodeClass"`
+	NodeResources         NodeResourcesDetail   `json:"NodeResources"`
+	ReservedResources     NodeResourcesDetail   `json:"ReservedResources"`
+	NodePool              string                `json:"NodePool"`
+	SchedulingEligibility string                `json:"SchedulingEligibility"`
+	Meta                  map[string]string     `json:"meta"`
 }
 
 // DriverInfo represents a node's fingerprinted task-driver status.

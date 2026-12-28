@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/mark3labs/mcp-go/mcp"
 )
 
 func TestEmbeddedRootAssetsAvailableOutsideWorkingDirectory(t *testing.T) {
@@ -42,5 +44,27 @@ func TestVersionInjectionViaLdflags(t *testing.T) {
 
 	if version != expected {
 		t.Fatalf("version mismatch: got %q, expected %q", version, expected)
+	}
+}
+
+func TestResolveVersion(t *testing.T) {
+	for _, tt := range []struct{ injected, module, want string }{
+		{"0.5.0", "v0.4.0", "0.5.0"},
+		{"dev", "v0.5.0", "0.5.0"},
+		{"dev", "(devel)", "dev"},
+		{"dev", "", "dev"},
+	} {
+		if got := resolveVersion(tt.injected, tt.module); got != tt.want {
+			t.Errorf("resolveVersion(%q, %q) = %q, want %q", tt.injected, tt.module, got, tt.want)
+		}
+	}
+}
+
+func TestServerDoesNotAdvertiseResourceSubscriptions(t *testing.T) {
+	response := mustJSONRPCResponse(t, newMCPServer().HandleMessage(t.Context(), []byte(`{"jsonrpc":"2.0","id":1,"method":"initialize",
+		"params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"t","version":"1"}}}`)))
+	resources := response.Result.(mcp.InitializeResult).Capabilities.Resources
+	if resources == nil || resources.Subscribe {
+		t.Fatalf("resources must be offered without subscribe, got %+v", resources)
 	}
 }

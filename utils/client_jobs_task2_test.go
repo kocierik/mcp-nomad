@@ -30,19 +30,6 @@ func TestJobVersionMethods_DecodeVersionsEnvelopeAndUseNamespaceQuery(t *testing
 				return len(versions), versions[0].ID, nil
 			},
 		},
-		{
-			name: "ListJobVersions",
-			call: func(c *NomadClient) (int, string, error) {
-				versions, err := c.ListJobVersions(context.Background(), "app", "apps")
-				if err != nil {
-					return 0, "", err
-				}
-				if len(versions) == 0 {
-					return 0, "", nil
-				}
-				return len(versions), versions[0].ID, nil
-			},
-		},
 	}
 
 	for _, tt := range tests {
