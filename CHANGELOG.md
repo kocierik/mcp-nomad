@@ -6,6 +6,7 @@ All notable changes to this project are documented here. This project adheres to
 
 ### Security
 
+- Build with Go `1.26.12` (was `1.26.2`), which fixes known vulnerabilities in the Go standard library.
 - HTTP transports require a separate `MCP_TOKEN` before connecting to Nomad. Missing or invalid bearer credentials are rejected; the MCP bearer is never forwarded as a Nomad ACL token.
 - HTTP listeners bind to loopback by default. Origin validation uses exact canonical origins, including standard ports and IPv6 loopback, and rejects ambiguous or malformed headers.
 - Variable CAS inputs are validated without lossy numeric coercion. Explicit CAS zero is never silently downgraded to an unconditional operation.
@@ -41,7 +42,7 @@ All notable changes to this project are documented here. This project adheres to
 - README and development docs now use `go run .` for local execution and no longer document a nonexistent `-nomad-addr` flag.
 - `Makefile` test targets now cover root and key packages (`.`, `utils`, `types`, `tools`, `prompts`, plus `test/unit`).
 - `Makefile docker-run` now binds HTTP transport on `0.0.0.0` explicitly and forwards `NOMAD_ADDR`, `NOMAD_TOKEN`, `MCP_TOKEN`, and `MCP_ALLOWED_ORIGINS` from the caller environment.
-- CI test workflow now runs the npm launcher test command and configures Node.js in the test job while keeping Go pinned at `1.26.2`.
+- CI test workflow now runs the npm launcher test command and configures Node.js in the test job while keeping Go pinned.
 - CI uses golangci-lint v2 (migrated configuration) and a pinned gosec release instead of `@master`, with GitHub Actions updated off the deprecated Node 20 runtime. The previously failing lint and security jobs now pass locally.
 - Renamed `types.NodeResourcesDetail` CPU fields to `CPU`, `CPUShares` and `TotalCPUCores`; JSON field names are unchanged.
 
