@@ -4,10 +4,13 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log"
+	"maps"
 	"math"
+	"net/http"
 	"strings"
 
 	"github.com/kocierik/mcp-nomad/types"
@@ -73,7 +76,7 @@ func RegisterVariableTools(s *server.MCPServer, nomadClient utils.VariableAPI, l
 
 	// Create variable tool
 	createVariableTool := mcp.NewTool("create_variable",
-		mcp.WithDescription("Create or update a variable"),
+		mcp.WithDescription("Create a variable, or set one key of an existing variable and keep its other keys"),
 		mcp.WithString("path",
 			mcp.Required(),
 			mcp.Description("The path where to create the variable"),
@@ -90,7 +93,7 @@ func RegisterVariableTools(s *server.MCPServer, nomadClient utils.VariableAPI, l
 			mcp.Description("The namespace of the variable (default: default)"),
 		),
 		mcp.WithNumber("cas",
-			mcp.Description("Check-and-set value for optimistic concurrency control"),
+			mcp.Description("0: only create, fail if the variable exists. ModifyIndex: only update if unchanged since that index. Omitted: create or update"),
 		),
 	)
 	s.AddTool(createVariableTool, CreateVariableHandler(nomadClient, logger))
@@ -221,9 +224,24 @@ func CreateVariableHandler(client utils.VariableAPI, logger *log.Logger) func(co
 			return mcp.NewToolResultError("lock_operation is unsupported: lease payload is not available"), nil
 		}
 
-		items := map[string]string{
-			arguments.Key: arguments.Value,
+		// A Nomad write replaces every item, so start from the current ones. CAS makes the write
+		// fail if somebody else changes the variable in between. An explicit cas of 0 is create-only.
+		items := map[string]string{}
+		if explicitCAS == nil || *explicitCAS != 0 {
+			current, err := client.GetVariable(ctx, arguments.Path, namespace)
+			var httpErr *utils.NomadHTTPError
+			if err != nil && (!errors.As(err, &httpErr) || httpErr.StatusCode != http.StatusNotFound) {
+				logger.Printf("Error reading variable before update: %v", err)
+				return mcp.NewToolResultErrorFromErr("Failed to read the current variable, nothing was written", err), nil
+			}
+			currentIndex := uint64(current.ModifyIndex) // #nosec G115 -- Nomad indexes are never negative
+			if explicitCAS != nil && *explicitCAS != currentIndex {
+				return mcp.NewToolResultError(fmt.Sprintf("cas conflict: variable is at index %d, nothing was written", currentIndex)), nil
+			}
+			explicitCAS = &currentIndex
+			maps.Copy(items, current.Items)
 		}
+		items[arguments.Key] = arguments.Value
 
 		variable := types.Variable{
 			Path:  arguments.Path,
@@ -238,7 +256,7 @@ func CreateVariableHandler(client utils.VariableAPI, logger *log.Logger) func(co
 		}
 
 		result := map[string]string{
-			"message": fmt.Sprintf("Variable created at path: %s with key: %s", arguments.Path, arguments.Key),
+			"message": fmt.Sprintf("Variable written at path: %s with key: %s", arguments.Path, arguments.Key),
 		}
 
 		resultJSON, err := json.MarshalIndent(result, "", "  ")

@@ -126,14 +126,26 @@ func CreateSentinelPolicyHandler(client utils.SentinelAPI, logger *log.Logger) f
 			return mcp.NewToolResultError("name is required"), nil
 		}
 
+		required := map[string]string{}
+		for _, key := range []string{"scope", "enforcement_level", "policy"} {
+			value, ok := arguments[key].(string)
+			if !ok || value == "" {
+				return mcp.NewToolResultError(key + " is required"), nil
+			}
+			required[key] = value
+		}
+
 		description := ""
 		if d, ok := arguments["description"].(string); ok {
 			description = d
 		}
 
 		policy := types.SentinelPolicy{
-			Name:        name,
-			Description: description,
+			Name:             name,
+			Description:      description,
+			Scope:            required["scope"],
+			EnforcementLevel: required["enforcement_level"],
+			Policy:           required["policy"],
 		}
 
 		err := client.CreateSentinelPolicy(ctx, policy)

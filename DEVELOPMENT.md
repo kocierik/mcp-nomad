@@ -152,7 +152,8 @@ make security
 
 ### Variables and CAS
 
-- `cas` is sent as Nomad's `cas` query parameter. Omitted: unconditional write or delete. `cas: 0` on create: only create if the variable does not exist yet. `cas: <ModifyIndex>`: only write or delete if nobody changed the variable since that index.
+- `create_variable` sets one key and keeps the others. Nomad replaces the whole variable on each write, so the tool reads it first and writes back all items; the token needs `read` as well as `write` on the path.
+- `cas` is sent as Nomad's `cas` query parameter. `cas: <ModifyIndex>`: only write or delete if nobody changed the variable since that index. `cas: 0` on create: only create if the variable does not exist yet (no read needed). Omitted on create: the index just read is used, so a concurrent change makes the write fail instead of being lost. Omitted on delete: unconditional.
 - `lock_operation` is not supported and is rejected before any request is sent.
 
 ### Code Mode

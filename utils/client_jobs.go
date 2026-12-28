@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"net/url"
 
 	"github.com/kocierik/mcp-nomad/types"
 )
@@ -33,7 +34,7 @@ func (c *NomadClient) ListJobs(ctx context.Context, namespace, status string) ([
 
 // GetJob retrieves a specific job by ID
 func (c *NomadClient) GetJob(ctx context.Context, jobID, namespace string) (types.Job, error) {
-	path := fmt.Sprintf("job/%s", jobID)
+	path := fmt.Sprintf("job/%s", url.PathEscape(jobID))
 
 	queryParams := make(map[string]string)
 	AddNomadNamespaceQuery(queryParams, namespace)
@@ -103,7 +104,7 @@ func (c *NomadClient) RunJob(ctx context.Context, jobSpec string, detach bool) (
 
 // StopJob stops a job
 func (c *NomadClient) StopJob(ctx context.Context, jobID, namespace string, purge bool) (map[string]interface{}, error) {
-	path := fmt.Sprintf("job/%s", jobID)
+	path := fmt.Sprintf("job/%s", url.PathEscape(jobID))
 
 	queryParams := make(map[string]string)
 	AddNomadNamespaceQuery(queryParams, namespace)
@@ -131,7 +132,7 @@ func (c *NomadClient) GetJobVersions(ctx context.Context, jobID, namespace strin
 
 // GetJobSubmission retrieves the original job submission
 func (c *NomadClient) GetJobSubmission(ctx context.Context, jobID, namespace string) (string, error) {
-	path := fmt.Sprintf("job/%s/submission", jobID)
+	path := fmt.Sprintf("job/%s/submission", url.PathEscape(jobID))
 
 	queryParams := make(map[string]string)
 	AddNomadNamespaceQuery(queryParams, namespace)
@@ -150,7 +151,7 @@ func (c *NomadClient) ListJobVersions(ctx context.Context, jobID, namespace stri
 }
 
 func (c *NomadClient) getJobVersions(ctx context.Context, jobID, namespace string) ([]types.Job, error) {
-	path := fmt.Sprintf("job/%s/versions", jobID)
+	path := fmt.Sprintf("job/%s/versions", url.PathEscape(jobID))
 
 	queryParams := make(map[string]string)
 	AddNomadNamespaceQuery(queryParams, namespace)
@@ -177,7 +178,7 @@ func (c *NomadClient) getJobVersions(ctx context.Context, jobID, namespace strin
 
 // ListJobAllocations lists all allocations for a job
 func (c *NomadClient) ListJobAllocations(ctx context.Context, jobID, namespace string) ([]types.Allocation, error) {
-	path := fmt.Sprintf("job/%s/allocations", jobID)
+	path := fmt.Sprintf("job/%s/allocations", url.PathEscape(jobID))
 
 	queryParams := make(map[string]string)
 	AddNomadNamespaceQuery(queryParams, namespace)
@@ -197,7 +198,7 @@ func (c *NomadClient) ListJobAllocations(ctx context.Context, jobID, namespace s
 
 // ListJobEvaluations lists all evaluations for a job
 func (c *NomadClient) ListJobEvaluations(ctx context.Context, jobID, namespace string) ([]types.Evaluation, error) {
-	path := fmt.Sprintf("job/%s/evaluations", jobID)
+	path := fmt.Sprintf("job/%s/evaluations", url.PathEscape(jobID))
 
 	queryParams := make(map[string]string)
 	AddNomadNamespaceQuery(queryParams, namespace)
@@ -228,7 +229,7 @@ func (c *NomadClient) UpdateJob(ctx context.Context, job types.Job, enforceIndex
 
 // DispatchJob dispatches a parameterized job
 func (c *NomadClient) DispatchJob(ctx context.Context, jobID string, payload map[string]interface{}, meta map[string]string) (string, error) {
-	path := fmt.Sprintf("job/%s/dispatch", jobID)
+	path := fmt.Sprintf("job/%s/dispatch", url.PathEscape(jobID))
 
 	request := map[string]interface{}{
 		"Payload": payload,
@@ -252,7 +253,7 @@ func (c *NomadClient) DispatchJob(ctx context.Context, jobID string, payload map
 
 // RevertJob reverts a job to a specific version
 func (c *NomadClient) RevertJob(ctx context.Context, jobID string, version int, enforceIndex bool) error {
-	path := fmt.Sprintf("job/%s/revert", jobID)
+	path := fmt.Sprintf("job/%s/revert", url.PathEscape(jobID))
 	if enforceIndex {
 		path = fmt.Sprintf("%s?enforce_index=true", path)
 	}
@@ -267,7 +268,7 @@ func (c *NomadClient) RevertJob(ctx context.Context, jobID string, version int, 
 
 // SetJobStability sets the stability of a job
 func (c *NomadClient) SetJobStability(ctx context.Context, jobID string, version int, stable bool) error {
-	path := fmt.Sprintf("job/%s/stability", jobID)
+	path := fmt.Sprintf("job/%s/stability", url.PathEscape(jobID))
 
 	request := map[string]interface{}{
 		"JobVersion": version,
@@ -280,7 +281,7 @@ func (c *NomadClient) SetJobStability(ctx context.Context, jobID string, version
 
 // CreateJobEvaluation forces a new evaluation for a job
 func (c *NomadClient) CreateJobEvaluation(ctx context.Context, jobID string) (string, error) {
-	path := fmt.Sprintf("job/%s/evaluate", jobID)
+	path := fmt.Sprintf("job/%s/evaluate", url.PathEscape(jobID))
 
 	respBody, err := c.makeRequest(ctx, "POST", path, nil, nil)
 	if err != nil {
@@ -316,7 +317,7 @@ func (c *NomadClient) CreateJobPlan(ctx context.Context, job types.Job) (types.J
 
 // ForceNewPeriodicInstance forces a new instance of a periodic job
 func (c *NomadClient) ForceNewPeriodicInstance(ctx context.Context, jobID string) error {
-	path := fmt.Sprintf("job/%s/periodic/force", jobID)
+	path := fmt.Sprintf("job/%s/periodic/force", url.PathEscape(jobID))
 
 	_, err := c.makeRequest(ctx, "POST", path, nil, nil)
 	return err
@@ -324,7 +325,7 @@ func (c *NomadClient) ForceNewPeriodicInstance(ctx context.Context, jobID string
 
 // GetJobScaleStatus retrieves the scale status of a job
 func (c *NomadClient) GetJobScaleStatus(ctx context.Context, jobID, namespace string) (types.JobScaleStatus, error) {
-	path := fmt.Sprintf("job/%s/scale", jobID)
+	path := fmt.Sprintf("job/%s/scale", url.PathEscape(jobID))
 
 	queryParams := make(map[string]string)
 	AddNomadNamespaceQuery(queryParams, namespace)
@@ -344,7 +345,7 @@ func (c *NomadClient) GetJobScaleStatus(ctx context.Context, jobID, namespace st
 
 // ScaleTaskGroup scales a task group
 func (c *NomadClient) ScaleTaskGroup(ctx context.Context, jobID, group string, count int, namespace string) error {
-	path := fmt.Sprintf("job/%s/scale", jobID)
+	path := fmt.Sprintf("job/%s/scale", url.PathEscape(jobID))
 
 	queryParams := make(map[string]string)
 	AddNomadNamespaceQuery(queryParams, namespace)
@@ -362,7 +363,7 @@ func (c *NomadClient) ScaleTaskGroup(ctx context.Context, jobID, group string, c
 
 // ListJobServices lists all services for a job
 func (c *NomadClient) ListJobServices(ctx context.Context, jobID, namespace string) ([]types.Service, error) {
-	path := fmt.Sprintf("job/%s/services", jobID)
+	path := fmt.Sprintf("job/%s/services", url.PathEscape(jobID))
 
 	queryParams := make(map[string]string)
 	AddNomadNamespaceQuery(queryParams, namespace)
@@ -382,7 +383,7 @@ func (c *NomadClient) ListJobServices(ctx context.Context, jobID, namespace stri
 
 // GetJobSummary retrieves a summary of a job
 func (c *NomadClient) GetJobSummary(ctx context.Context, jobID, namespace string) (types.JobSummary, error) {
-	path := fmt.Sprintf("job/%s/summary", jobID)
+	path := fmt.Sprintf("job/%s/summary", url.PathEscape(jobID))
 
 	queryParams := make(map[string]string)
 	AddNomadNamespaceQuery(queryParams, namespace)
@@ -417,7 +418,7 @@ func (c *NomadClient) GetJobSummary(ctx context.Context, jobID, namespace string
 // GetEvaluation returns a single evaluation (GET /v1/evaluation/:id). FailedTGAllocs
 // holds the placement-failure reasons that explain why an allocation stays pending.
 func (c *NomadClient) GetEvaluation(ctx context.Context, evalID, namespace string) (types.Evaluation, error) {
-	path := fmt.Sprintf("evaluation/%s", evalID)
+	path := fmt.Sprintf("evaluation/%s", url.PathEscape(evalID))
 
 	queryParams := make(map[string]string)
 	AddNomadNamespaceQuery(queryParams, namespace)

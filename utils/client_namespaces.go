@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"net/url"
 
 	"github.com/kocierik/mcp-nomad/types"
 )
@@ -31,7 +32,7 @@ func (c *NomadClient) CreateNamespace(ctx context.Context, namespace types.Names
 
 // DeleteNamespace deletes a namespace
 func (c *NomadClient) DeleteNamespace(ctx context.Context, name string) error {
-	path := fmt.Sprintf("namespace/%s", name)
+	path := fmt.Sprintf("namespace/%s", url.PathEscape(name))
 	_, err := c.makeRequest(ctx, "DELETE", path, nil, nil)
 	return err
 }

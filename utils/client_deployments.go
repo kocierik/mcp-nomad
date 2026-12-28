@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"net/url"
 
 	"github.com/kocierik/mcp-nomad/types"
 )
@@ -30,7 +31,7 @@ func (c *NomadClient) ListDeployments(ctx context.Context, namespace string) ([]
 
 // GetDeployment retrieves a specific deployment
 func (c *NomadClient) GetDeployment(ctx context.Context, deploymentID string) (types.Deployment, error) {
-	path := fmt.Sprintf("deployment/%s", deploymentID)
+	path := fmt.Sprintf("deployment/%s", url.PathEscape(deploymentID))
 
 	respBody, err := c.makeRequest(ctx, "GET", path, nil, nil)
 	if err != nil {
@@ -47,7 +48,7 @@ func (c *NomadClient) GetDeployment(ctx context.Context, deploymentID string) (t
 
 // ListJobDeployments lists all deployments for a job
 func (c *NomadClient) ListJobDeployments(ctx context.Context, jobID, namespace string) ([]types.JobDeployment, error) {
-	path := fmt.Sprintf("job/%s/deployments", jobID)
+	path := fmt.Sprintf("job/%s/deployments", url.PathEscape(jobID))
 
 	queryParams := make(map[string]string)
 	AddNomadNamespaceQuery(queryParams, namespace)
@@ -67,7 +68,7 @@ func (c *NomadClient) ListJobDeployments(ctx context.Context, jobID, namespace s
 
 // GetJobDeployment retrieves the most recent deployment for a job
 func (c *NomadClient) GetJobDeployment(ctx context.Context, jobID, namespace string) (types.JobDeployment, error) {
-	path := fmt.Sprintf("job/%s/deployment", jobID)
+	path := fmt.Sprintf("job/%s/deployment", url.PathEscape(jobID))
 
 	queryParams := make(map[string]string)
 	AddNomadNamespaceQuery(queryParams, namespace)

@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"net/url"
 
 	"github.com/kocierik/mcp-nomad/types"
 )
@@ -25,7 +26,7 @@ func (c *NomadClient) ListACLTokens(ctx context.Context) ([]types.ACLToken, erro
 
 // GetACLToken retrieves a specific ACL token by accessor ID
 func (c *NomadClient) GetACLToken(ctx context.Context, accessorID string) (types.ACLToken, error) {
-	path := fmt.Sprintf("acl/token/%s", accessorID)
+	path := fmt.Sprintf("acl/token/%s", url.PathEscape(accessorID))
 
 	respBody, err := c.makeRequest(ctx, "GET", path, nil, nil)
 	if err != nil {
@@ -57,7 +58,7 @@ func (c *NomadClient) CreateACLToken(ctx context.Context, token types.ACLToken) 
 
 // DeleteACLToken deletes an ACL token
 func (c *NomadClient) DeleteACLToken(ctx context.Context, accessorID string) error {
-	path := fmt.Sprintf("acl/token/%s", accessorID)
+	path := fmt.Sprintf("acl/token/%s", url.PathEscape(accessorID))
 	_, err := c.makeRequest(ctx, "DELETE", path, nil, nil)
 	return err
 }
@@ -79,7 +80,7 @@ func (c *NomadClient) ListACLPolicies(ctx context.Context) ([]types.ACLPolicy, e
 
 // GetACLPolicy retrieves a specific ACL policy by name
 func (c *NomadClient) GetACLPolicy(ctx context.Context, name string) (types.ACLPolicy, error) {
-	path := fmt.Sprintf("acl/policy/%s", name)
+	path := fmt.Sprintf("acl/policy/%s", url.PathEscape(name))
 
 	respBody, err := c.makeRequest(ctx, "GET", path, nil, nil)
 	if err != nil {
@@ -96,7 +97,7 @@ func (c *NomadClient) GetACLPolicy(ctx context.Context, name string) (types.ACLP
 
 // CreateACLPolicy creates a new ACL policy
 func (c *NomadClient) CreateACLPolicy(ctx context.Context, policy types.ACLPolicy) error {
-	path := fmt.Sprintf("acl/policy/%s", policy.Name)
+	path := fmt.Sprintf("acl/policy/%s", url.PathEscape(policy.Name))
 
 	_, err := c.makeRequest(ctx, "POST", path, nil, policy)
 	return err
@@ -104,7 +105,7 @@ func (c *NomadClient) CreateACLPolicy(ctx context.Context, policy types.ACLPolic
 
 // DeleteACLPolicy deletes an ACL policy
 func (c *NomadClient) DeleteACLPolicy(ctx context.Context, name string) error {
-	path := fmt.Sprintf("acl/policy/%s", name)
+	path := fmt.Sprintf("acl/policy/%s", url.PathEscape(name))
 	_, err := c.makeRequest(ctx, "DELETE", path, nil, nil)
 	return err
 }
@@ -126,7 +127,7 @@ func (c *NomadClient) ListACLRoles(ctx context.Context) ([]types.ACLRole, error)
 
 // GetACLRole retrieves a specific ACL role by ID
 func (c *NomadClient) GetACLRole(ctx context.Context, id string) (types.ACLRole, error) {
-	path := fmt.Sprintf("acl/role/%s", id)
+	path := fmt.Sprintf("acl/role/%s", url.PathEscape(id))
 
 	respBody, err := c.makeRequest(ctx, "GET", path, nil, nil)
 	if err != nil {
@@ -158,7 +159,7 @@ func (c *NomadClient) CreateACLRole(ctx context.Context, role types.ACLRole) (ty
 
 // DeleteACLRole deletes an ACL role
 func (c *NomadClient) DeleteACLRole(ctx context.Context, id string) error {
-	path := fmt.Sprintf("acl/role/%s", id)
+	path := fmt.Sprintf("acl/role/%s", url.PathEscape(id))
 	_, err := c.makeRequest(ctx, "DELETE", path, nil, nil)
 	return err
 }

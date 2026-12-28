@@ -70,6 +70,13 @@ func TestLiveNomad_VariablesCASLifecycle(t *testing.T) {
 	}
 	stale, _ := modifyIndex.Int64()
 
+	mustSucceed(t, s, "create_variable", map[string]any{"path": path, "key": "other", "value": "v2"})
+	variable = liveObject(t, mustSucceed(t, s, "get_variable", map[string]any{"path": path}))
+	if items, _ = variable["Items"].(map[string]any); items["k"] != "v1" || items["other"] != "v2" {
+		t.Fatalf("setting a key must keep the others, got %v", items)
+	}
+	modifyIndex, _ = variable["ModifyIndex"].(json.Number)
+
 	listed := liveObject(t, mustSucceed(t, s, "list_variables", map[string]any{"prefix": path}))
 	if entries, _ := listed["items"].([]any); len(entries) != 1 {
 		t.Fatalf("expected one listed variable, got %v", listed["items"])
@@ -122,6 +129,23 @@ func TestLiveNomad_JobHistoryAndPurge(t *testing.T) {
 	}
 
 	mustSucceed(t, s, "stop_job", map[string]any{"job_id": jobID, "purge": true})
+}
+
+func TestLiveNomad_StopJobTargetsExactID(t *testing.T) {
+	s := liveNomadServer(t, false)
+	base := fmt.Sprintf("mcp-it-%d", time.Now().UnixNano())
+	for _, id := range []string{base, base + "#1", base + "/x"} {
+		t.Cleanup(func() { callToolResult(t, s, "stop_job", map[string]any{"job_id": id, "purge": true}) })
+		mustSucceed(t, s, "run_job", map[string]any{"job_spec": fmt.Sprintf(
+			`{"ID":%q,"Name":%q,"Type":"batch","Datacenters":["none"],"TaskGroups":[{"Name":"g","Tasks":[{"Name":"t","Driver":"raw_exec","Config":{"command":"true"}}]}]}`, id, id)})
+	}
+	for _, id := range []string{base + "#1", base + "/x"} {
+		mustSucceed(t, s, "stop_job", map[string]any{"job_id": id, "purge": true})
+		if result := callToolResult(t, s, "get_job", map[string]any{"job_id": id}); !result.IsError {
+			t.Fatalf("job %s should be purged", id)
+		}
+	}
+	mustSucceed(t, s, "get_job", map[string]any{"job_id": base})
 }
 
 func TestLiveNomad_ReadOnlyDiscovery(t *testing.T) {

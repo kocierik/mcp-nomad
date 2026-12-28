@@ -4,6 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"math"
+	"net/url"
+	"time"
 
 	"github.com/kocierik/mcp-nomad/types"
 )
@@ -30,7 +33,7 @@ func (c *NomadClient) ListNodes(ctx context.Context, status string) ([]types.Nod
 
 // GetNode retrieves a specific node by ID
 func (c *NomadClient) GetNode(ctx context.Context, nodeID string) (types.Node, error) {
-	path := fmt.Sprintf("node/%s", nodeID)
+	path := fmt.Sprintf("node/%s", url.PathEscape(nodeID))
 
 	respBody, err := c.makeRequest(ctx, "GET", path, nil, nil)
 	if err != nil {
@@ -45,13 +48,19 @@ func (c *NomadClient) GetNode(ctx context.Context, nodeID string) (types.Node, e
 	return node, nil
 }
 
-// DrainNode enables or disables drain mode for a node
+// DrainNode enables or disables drain mode for a node.
+// deadline is in seconds; 0 means no deadline.
 func (c *NomadClient) DrainNode(ctx context.Context, nodeID string, enable bool, deadline int64) (string, error) {
-	path := fmt.Sprintf("node/%s/drain", nodeID)
+	// Nomad reads a negative deadline as "force stop now", and a value that overflows becomes negative.
+	if deadline < 0 || deadline > int64(math.MaxInt64/time.Second) {
+		return "", fmt.Errorf("invalid deadline %d: use seconds, or 0 for no deadline", deadline)
+	}
+
+	path := fmt.Sprintf("node/%s/drain", url.PathEscape(nodeID))
 
 	drainSpec := map[string]interface{}{
 		"DrainSpec": map[string]interface{}{
-			"Deadline":         deadline,
+			"Deadline":         time.Duration(deadline) * time.Second, // JSON nanoseconds
 			"IgnoreSystemJobs": false,
 		},
 		"Meta": map[string]string{
@@ -89,7 +98,7 @@ func (c *NomadClient) DrainNode(ctx context.Context, nodeID string, enable bool,
 
 // EligibilityNode sets scheduling eligibility on a node
 func (c *NomadClient) EligibilityNode(ctx context.Context, nodeID string, eligible string) (types.NodeSummary, error) {
-	path := fmt.Sprintf("node/%s/eligibility", nodeID)
+	path := fmt.Sprintf("node/%s/eligibility", url.PathEscape(nodeID))
 
 	eligibilitySpec := map[string]interface{}{
 		"Eligibility": eligible,
