@@ -33,7 +33,7 @@ type JobAPI interface {
 	ListJobEvaluations(ctx context.Context, jobID, namespace string) ([]types.Evaluation, error)
 	GetEvaluation(ctx context.Context, evalID, namespace string) (types.Evaluation, error)
 	ListJobDeployments(ctx context.Context, jobID, namespace string) ([]types.JobDeployment, error)
-	GetJobSummary(ctx context.Context, jobID, namespace string) (types.JobSummary, error)
+	GetJobSummary(ctx context.Context, jobID, namespace string) (types.JobSummaryDetails, error)
 	ListJobServices(ctx context.Context, jobID, namespace string) ([]types.ServiceRegistration, error)
 	GetJobVersions(ctx context.Context, jobID, namespace string) ([]types.Job, error)
 }

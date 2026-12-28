@@ -71,7 +71,8 @@ func (c *NomadClient) DrainNode(ctx context.Context, nodeID string, enable bool,
 
 	if !enable {
 		drainSpec = map[string]interface{}{
-			"DrainSpec": nil,
+			"DrainSpec":    nil,
+			"MarkEligible": true, // as `nomad node drain -disable` does
 			"Meta": map[string]string{
 				"reason": "Drain disabled via API",
 			},
@@ -94,7 +95,7 @@ func (c *NomadClient) DrainNode(ctx context.Context, nodeID string, enable bool,
 		}
 		return "Node drain enabled with no deadline", nil
 	}
-	return "Node drain disabled", nil
+	return "Node drain disabled, node eligible for scheduling", nil
 }
 
 // EligibilityNode sets scheduling eligibility on a node

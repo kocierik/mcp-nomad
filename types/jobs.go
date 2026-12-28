@@ -17,6 +17,7 @@ import (
 type JobSummary struct {
 	ID                string                 `json:"ID"`
 	ParentID          string                 `json:"ParentID"`
+	Namespace         string                 `json:"Namespace"`
 	Name              string                 `json:"Name"`
 	Type              string                 `json:"Type"`
 	Priority          int                    `json:"Priority"`
@@ -27,6 +28,7 @@ type JobSummary struct {
 	Children          *JobChildrenSummary    `json:"Children"`
 	CreateIndex       int                    `json:"CreateIndex"`
 	ModifyIndex       int                    `json:"ModifyIndex"`
+	JobModifyIndex    int                    `json:"JobModifyIndex"`
 }
 
 // JobSummaryDetails represents detailed summary information for a job
@@ -47,6 +49,7 @@ type TaskSummary struct {
 	Running  int `json:"Running"`
 	Starting int `json:"Starting"`
 	Lost     int `json:"Lost"`
+	Unknown  int `json:"Unknown"`
 }
 
 // JobChildrenSummary represents summary information for child jobs

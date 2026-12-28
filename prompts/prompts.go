@@ -48,7 +48,7 @@ func registerJobPrompts(s *server.MCPServer) {
 			namespace, guideJSONTools)
 
 		var messages []mcp.PromptMessage
-		messages = append(messages, mcp.NewPromptMessage("system", mcp.NewTextContent(sys)))
+		messages = append(messages, mcp.NewPromptMessage(mcp.RoleUser, mcp.NewTextContent(sys)))
 
 		switch action {
 		case "list":
@@ -105,7 +105,7 @@ func registerNodePrompts(s *server.MCPServer) {
 
 		sys := "You are a Nomad node assistant. " + guideJSONTools + " Tools: list_nodes, get_node, drain_node, eligibility_node."
 		var messages []mcp.PromptMessage
-		messages = append(messages, mcp.NewPromptMessage("system", mcp.NewTextContent(sys)))
+		messages = append(messages, mcp.NewPromptMessage(mcp.RoleUser, mcp.NewTextContent(sys)))
 
 		switch action {
 		case "list":
@@ -161,7 +161,7 @@ func registerNamespacePrompts(s *server.MCPServer) {
 
 		sys := "You are a Nomad namespace assistant. " + guideJSONTools + " Tools: list_namespaces, create_namespace, delete_namespace."
 		var messages []mcp.PromptMessage
-		messages = append(messages, mcp.NewPromptMessage("system", mcp.NewTextContent(sys)))
+		messages = append(messages, mcp.NewPromptMessage(mcp.RoleUser, mcp.NewTextContent(sys)))
 
 		switch action {
 		case "list":
@@ -214,7 +214,7 @@ func registerVariablePrompts(s *server.MCPServer) {
 
 		sys := "You are a Nomad Variables assistant. Namespace matches tools via prompt `namespace` or NOMAD_NAMESPACE. " + guideJSONTools + " Tools: list_variables, get_variable, create_variable, delete_variable."
 		var messages []mcp.PromptMessage
-		messages = append(messages, mcp.NewPromptMessage("system", mcp.NewTextContent(sys)))
+		messages = append(messages, mcp.NewPromptMessage(mcp.RoleUser, mcp.NewTextContent(sys)))
 
 		switch action {
 		case "list":
@@ -268,7 +268,7 @@ func registerACLPrompts(s *server.MCPServer) {
 		sys := "You are a Nomad ACL assistant. Treat tokens and policies as sensitive: never echo SecretID broadly; remind users about least privilege. " +
 			"Initial cluster ACL setup uses **bootstrap_acl_token** only when the user explicitly intends to bootstrap. " + guideJSONTools
 		var messages []mcp.PromptMessage
-		messages = append(messages, mcp.NewPromptMessage("system", mcp.NewTextContent(sys)))
+		messages = append(messages, mcp.NewPromptMessage(mcp.RoleUser, mcp.NewTextContent(sys)))
 
 		switch resource {
 		case "token":

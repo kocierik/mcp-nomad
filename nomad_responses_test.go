@@ -210,3 +210,87 @@ func TestReadOnly_HidesTokenSecret(t *testing.T) {
 	s, _ = stubNomad(t, false, responses)
 	assert.Contains(t, firstText(t, *mustSucceed(t, s, "get_acl_token", map[string]any{"accessor_id": "x"})), "top-secret")
 }
+
+func TestRunJob_UsesNomadNamespaceOnlyWhenJobHasNone(t *testing.T) {
+	for spec, want := range map[string]string{
+		`{"ID":"web"}`:                        `{"Job":{"ID":"web","Namespace":"apps"}}`,
+		`{"ID":"web","Namespace":"default"}`:  `{"Job":{"ID":"web","Namespace":"default"}}`,
+		`{"Job":{"ID":"web","Namespace":""}}`: `{"Job":{"ID":"web","Namespace":"apps"}}`,
+		`job "web" {}`:                        `{"Job":{"ID":"parsed","Namespace":"apps"}}`,
+	} {
+		s, bodies := stubNomad(t, false, map[string]string{
+			// No namespace in this URL: there Nomad would let it override the one in the job.
+			"POST /jobs":                      `{"EvalID":"e1"}`,
+			"POST /jobs/parse?namespace=apps": `{"ID":"parsed","Namespace":null}`,
+		})
+		t.Setenv("NOMAD_NAMESPACE", "apps")
+		mustSucceed(t, s, "run_job", map[string]any{"job_spec": spec})
+		assert.JSONEq(t, want, bodies["POST /jobs"], spec)
+	}
+}
+
+func TestCreateNamespace_RefusesToOverwrite(t *testing.T) {
+	s, bodies := stubNomad(t, false, map[string]string{
+		"GET /namespaces": `[{"Name":"default"},{"Name":"apps","Meta":{"owner":"x"}}]`,
+		"POST /namespace": ``,
+	})
+	result := callToolResult(t, s, "create_namespace", map[string]any{"name": "apps", "description": "new"})
+	assert.True(t, result.IsError)
+	assert.Contains(t, firstText(t, result), "already exists")
+	assert.NotContains(t, bodies, "POST /namespace")
+	mustSucceed(t, s, "create_namespace", map[string]any{"name": "fresh"})
+	assert.Contains(t, bodies["POST /namespace"], "fresh")
+}
+
+func TestStopJob_ReportsMissingJob(t *testing.T) {
+	s, _ := stubNomad(t, false, map[string]string{
+		"DELETE /job/missing":  `{"EvalID":"","Index":0,"JobModifyIndex":0}`,
+		"DELETE /job/periodic": `{"EvalID":"","Index":24,"JobModifyIndex":24}`,
+	})
+	result := callToolResult(t, s, "stop_job", map[string]any{"job_id": "missing"})
+	assert.True(t, result.IsError)
+	assert.Contains(t, firstText(t, result), "not found")
+	mustSucceed(t, s, "stop_job", map[string]any{"job_id": "periodic"}) // no evaluation, but it was stopped
+}
+
+func TestJobListAndSummaryFields(t *testing.T) {
+	s, _ := stubNomad(t, false, map[string]string{
+		"GET /jobs?namespace=%2A": `[{"ID":"web","Namespace":"apps","ModifyIndex":16,"JobModifyIndex":11}]`,
+		"GET /job/web/summary":    `{"JobID":"web","Namespace":"apps","Summary":{"g":{"Running":1,"Unknown":2}}}`,
+	})
+	list := firstText(t, *mustSucceed(t, s, "list_jobs", map[string]any{"namespace": "*"}))
+	assert.Contains(t, list, `"Namespace": "apps"`)
+	assert.Contains(t, list, `"JobModifyIndex": 11`)
+	summary := firstText(t, *mustSucceed(t, s, "get_job_summary", map[string]any{"job_id": "web"}))
+	for _, want := range []string{`"JobID": "web"`, `"Namespace": "apps"`, `"Running": 1`, `"Unknown": 2`} {
+		assert.Contains(t, summary, want)
+	}
+	assert.NotContains(t, summary, `"Status": ""`)
+}
+
+func TestScaleJob_RejectsFractions(t *testing.T) {
+	s, bodies := stubNomad(t, false, map[string]string{"POST /job/web/scale": `{}`})
+	result := callToolResult(t, s, "scale_job", map[string]any{"job_id": "web", "group": "g", "count": 1.5})
+	assert.True(t, result.IsError)
+	assert.Empty(t, bodies)
+}
+
+func TestDrainNode_DisableMakesNodeEligible(t *testing.T) {
+	s, bodies := stubNomad(t, false, map[string]string{"POST /node/n1/drain": `{}`})
+	mustSucceed(t, s, "drain_node", map[string]any{"node_id": "n1", "enable": false})
+	assert.Contains(t, bodies["POST /node/n1/drain"], `"MarkEligible":true`)
+	mustSucceed(t, s, "drain_node", map[string]any{"node_id": "n1", "enable": true})
+	assert.NotContains(t, bodies["POST /node/n1/drain"], `"MarkEligible":true`)
+}
+
+func TestAllocationLogsResource_ShowsEveryTaskAndStream(t *testing.T) {
+	const query = "GET /client/fs/logs/a1?offset=20000&origin=end&plain=true&task="
+	responses := map[string]string{
+		"GET /allocation/a1":       `{"ID":"a1","TaskStates":{"web":{},"init":{}}}`,
+		query + "init&type=stdout": "init-out\n", query + "init&type=stderr": "",
+		query + "web&type=stdout": "web-out\n", // stderr is missing: the rest must still be shown
+	}
+	s, _ := stubNomad(t, false, responses)
+	text := readText(t, s, "nomad://allocations/a1/logs")
+	assert.Regexp(t, `(?s)^==> init stdout <==\ninit-out\n.*==> init stderr <==.*==> web stdout <==\nweb-out\n.*==> web stderr <==\n\(unavailable: .*404`, text)
+}

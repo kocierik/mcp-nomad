@@ -72,8 +72,11 @@ func (c *NomadClient) makeRequest(ctx context.Context, method, path string, quer
 	req.Header.Set("Content-Type", "application/json")
 
 	// Add ACL token to headers if available
-	if c.token != "" {
-		req.Header.Set("X-Nomad-Token", c.token)
+	c.tokenMu.RLock()
+	token := c.token
+	c.tokenMu.RUnlock()
+	if token != "" {
+		req.Header.Set("X-Nomad-Token", token)
 	}
 
 	resp, err := c.httpClient.Do(req)

@@ -28,9 +28,9 @@ func TestListJobsHandler_singleCallAndFilters(t *testing.T) {
 		t.Fatal("list_jobs must not call GetJob per job")
 		return types.Job{}, nil
 	}
-	mock.GetJobSummaryFunc = func(context.Context, string, string) (types.JobSummary, error) {
+	mock.GetJobSummaryFunc = func(context.Context, string, string) (types.JobSummaryDetails, error) {
 		t.Fatal("list_jobs must not call GetJobSummary per job")
-		return types.JobSummary{}, nil
+		return types.JobSummaryDetails{}, nil
 	}
 
 	call := func(args map[string]interface{}) []map[string]interface{} {

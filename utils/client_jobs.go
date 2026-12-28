@@ -53,7 +53,10 @@ func (c *NomadClient) GetJob(ctx context.Context, jobID, namespace string) (type
 }
 
 // RunJob submits a job to Nomad. jobSpec is HCL, a JSON job, or a JSON request body ({"Job": {...}}).
+// A job without a namespace goes to NOMAD_NAMESPACE, where the other tools look for it.
 func (c *NomadClient) RunJob(ctx context.Context, jobSpec string) (map[string]interface{}, error) {
+	namespace := EffectiveToolNamespace(nil)
+
 	// Try to parse as JSON first
 	var jobData interface{}
 	if err := json.Unmarshal([]byte(jobSpec), &jobData); err != nil {
@@ -63,8 +66,11 @@ func (c *NomadClient) RunJob(ctx context.Context, jobSpec string) (map[string]in
 			"JobHCL": jobSpec,
 		}
 
+		queryParams := make(map[string]string)
+		AddNomadNamespaceQuery(queryParams, namespace)
+
 		// First parse the HCL to validate and convert to JSON
-		parseResp, err := c.makeRequest(ctx, "POST", path, nil, parseRequest)
+		parseResp, err := c.makeRequest(ctx, "POST", path, queryParams, parseRequest)
 		if err != nil {
 			return nil, fmt.Errorf("error parsing HCL job spec: %v", err)
 		}
@@ -88,6 +94,13 @@ func (c *NomadClient) RunJob(ctx context.Context, jobSpec string) (map[string]in
 	if envelope, ok := jobData.(map[string]interface{}); ok {
 		if _, wrapped := envelope["Job"].(map[string]interface{}); wrapped {
 			jobRequest = envelope
+		}
+	}
+
+	// Set it in the job: as a query parameter it would override the namespace written in the spec.
+	if job, ok := jobRequest["Job"].(map[string]interface{}); ok && namespace != NomadDefaultNamespace {
+		if current, _ := job["Namespace"].(string); current == "" {
+			job["Namespace"] = namespace
 		}
 	}
 
@@ -122,6 +135,11 @@ func (c *NomadClient) StopJob(ctx context.Context, jobID, namespace string, purg
 	var result map[string]interface{}
 	if err := json.Unmarshal(respBody, &result); err != nil {
 		return nil, fmt.Errorf("error unmarshaling response: %v", err)
+	}
+
+	// Nomad answers 200 with zero indexes when the job does not exist.
+	if result["JobModifyIndex"] == float64(0) {
+		return nil, fmt.Errorf("job %q not found in namespace %q", jobID, namespace)
 	}
 
 	return result, nil
@@ -233,7 +251,7 @@ func (c *NomadClient) ListJobServices(ctx context.Context, jobID, namespace stri
 }
 
 // GetJobSummary retrieves a summary of a job
-func (c *NomadClient) GetJobSummary(ctx context.Context, jobID, namespace string) (types.JobSummary, error) {
+func (c *NomadClient) GetJobSummary(ctx context.Context, jobID, namespace string) (types.JobSummaryDetails, error) {
 	path := fmt.Sprintf("job/%s/summary", url.PathEscape(jobID))
 
 	queryParams := make(map[string]string)
@@ -241,29 +259,14 @@ func (c *NomadClient) GetJobSummary(ctx context.Context, jobID, namespace string
 
 	respBody, err := c.makeRequest(ctx, "GET", path, queryParams, nil)
 	if err != nil {
-		return types.JobSummary{}, err
+		return types.JobSummaryDetails{}, err
 	}
 
-	var response struct {
-		ID          string                       `json:"ID"`
-		Namespace   string                       `json:"Namespace"`
-		Summary     map[string]types.TaskSummary `json:"Summary"`
-		Children    *types.JobChildrenSummary    `json:"Children"`
-		CreateIndex int                          `json:"CreateIndex"`
-		ModifyIndex int                          `json:"ModifyIndex"`
+	var summary types.JobSummaryDetails
+	if err := json.Unmarshal(respBody, &summary); err != nil {
+		return types.JobSummaryDetails{}, fmt.Errorf("error unmarshaling response: %v", err)
 	}
-	err = json.Unmarshal(respBody, &response)
-	if err != nil {
-		return types.JobSummary{}, err
-	}
-
-	return types.JobSummary{
-		ID:          response.ID,
-		Summary:     response.Summary,
-		Children:    response.Children,
-		CreateIndex: response.CreateIndex,
-		ModifyIndex: response.ModifyIndex,
-	}, nil
+	return summary, nil
 }
 
 // GetEvaluation returns a single evaluation (GET /v1/evaluation/:id). FailedTGAllocs

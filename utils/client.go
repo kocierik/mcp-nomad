@@ -11,7 +11,9 @@ import (
 	"fmt"
 	"net/http"
 	"os"
+	"strconv"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -20,6 +22,7 @@ import (
 // variables, volumes, and ACL tokens.
 type NomadClient struct {
 	address    string
+	tokenMu    sync.RWMutex // SetToken can run while other HTTP sessions send requests
 	token      string
 	httpClient *http.Client
 }
@@ -67,6 +70,8 @@ func NewNomadClient(address, token string) (*NomadClient, error) {
 
 // SetToken sets the ACL token for the client
 func (c *NomadClient) SetToken(token string) {
+	c.tokenMu.Lock()
+	defer c.tokenMu.Unlock()
 	c.token = token
 }
 
@@ -89,8 +94,12 @@ func buildTLSConfig() (*tls.Config, error) {
 		cfg.RootCAs = pool
 	}
 
-	if os.Getenv("NOMAD_SKIP_VERIFY") == "true" {
-		cfg.InsecureSkipVerify = true // #nosec G402 -- explicit operator opt-in mirroring the Nomad CLI
+	if value := os.Getenv("NOMAD_SKIP_VERIFY"); value != "" {
+		skip, err := strconv.ParseBool(value)
+		if err != nil {
+			return nil, fmt.Errorf("NOMAD_SKIP_VERIFY: %w", err)
+		}
+		cfg.InsecureSkipVerify = skip // #nosec G402 -- explicit operator opt-in mirroring the Nomad CLI
 	}
 
 	if name := os.Getenv("NOMAD_TLS_SERVER_NAME"); name != "" {

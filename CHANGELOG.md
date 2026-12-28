@@ -4,17 +4,40 @@ All notable changes to this project are documented here. This project adheres to
 
 ## [Unreleased]
 
+## [0.5.0] — 2026-12-28
+
+This release fixes tools that acted on the wrong target, lost data or returned empty fields. Upgrading is recommended.
+
+### Upgrading from 0.4.x
+
+- **Variables:** tokens used with `create_variable` need `read` as well as `write` on the path, except with `cas: 0`.
+- **TLS:** check `NOMAD_CACERT`, `NOMAD_CLIENT_CERT` and `NOMAD_CLIENT_KEY`. The server no longer starts if a file is missing or invalid.
+- **Drain:** use `deadline: 0`, or omit it, for no deadline. `-1` is rejected.
+- **Secrets:** `get_job` now returns task `Env`, which may contain secrets. Restrict the `NOMAD_TOKEN` policy if the assistant must not see them.
+- **Namespaces:** `run_job` now uses `NOMAD_NAMESPACE` for jobs that do not name a namespace. Before, they went to `default`.
+- **Scripts reading JSON results:** some keys were renamed, `eligibility_node` returns a message, and `get_job_summary` returns only the summary fields, with `JobID` instead of the empty `ID`. See Changed and Fixed.
+
 ### Security
 
 - Build with Go `1.26.12` (was `1.26.2`), which fixes known vulnerabilities in the Go standard library.
 - `-read-only` no longer returns the `SecretID` of ACL tokens. `get_variable` still returns variable values.
 - An unreadable or invalid `NOMAD_CACERT`, `NOMAD_CLIENT_CERT` or `NOMAD_CLIENT_KEY` stops the server at startup instead of being ignored. The client certificate and key must be set together.
+- `NOMAD_SKIP_VERIFY` accepts the same boolean values as the Nomad CLI, such as `1`. An invalid value stops the server.
+- The Nomad token is replaced safely when `bootstrap_acl_token` runs while other HTTP requests are in progress.
 
 ### Fixed
 
 - `drain_node` sent its deadline in seconds where Nomad expects nanoseconds, so allocations were stopped at once. `0` or omitted means no deadline; negative values, which Nomad treats as a forced drain, are rejected.
 - IDs and names are escaped in Nomad API paths. Before, `stop_job` on `app#1` stopped `app`. Paths with `.` or `..` segments are rejected.
 - `create_variable` keeps the other keys of an existing variable instead of deleting them. It now needs `read` permission on the path, except with `cas: 0`.
+- `create_namespace` refuses to overwrite an existing namespace. Before, it erased its quota, metadata and capabilities.
+- `run_job` uses `NOMAD_NAMESPACE` when the job does not name a namespace.
+- `stop_job` returns an error when the job does not exist, instead of an empty success.
+- `scale_job` rejects fractional counts instead of rounding them down.
+- `drain_node` with `enable: false` makes the node eligible for scheduling again, like the Nomad CLI.
+- `list_jobs` returns the real `JobModifyIndex` and the `Namespace` of each job. `get_job_summary` returns `JobID`, `Namespace` and the `Unknown` count.
+- The allocation logs resource shows `stdout` and `stderr` of every task, instead of `stderr` of an arbitrary one.
+- Prompts use the `user` role instead of `system`, which MCP does not define.
 - `create_sentinel_policy` sends the scope, enforcement level and policy code, which were dropped.
 - `get_job` and the job spec and history resources return the job exactly as Nomad sends it. Before, they failed on templates with a `wait` block and dropped fields such as `Namespace`, `Version` and `Constraints`. Task `Env` is now included.
 - `list_deployments`, `get_deployment`, `get_job_services`, ACL roles and policies, and the node resources resource no longer return empty or zero fields.
@@ -155,7 +178,8 @@ Dependabot merges in this timeframe include [#12](https://github.com/kocierik/mc
 
 ---
 
-[Unreleased]: https://github.com/kocierik/mcp-nomad/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/kocierik/mcp-nomad/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/kocierik/mcp-nomad/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/kocierik/mcp-nomad/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/kocierik/mcp-nomad/compare/v0.2.9...v0.3.0
 [0.2.9]: https://github.com/kocierik/mcp-nomad/compare/v0.2.8...v0.2.9

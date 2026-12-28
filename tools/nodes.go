@@ -36,7 +36,7 @@ func RegisterNodeTools(s *server.MCPServer, nomadClient utils.NodeAPI, logger *l
 
 	// Drain node tool
 	drainNodeTool := mcp.NewTool("drain_node",
-		mcp.WithDescription("Enable or disable drain mode for a node"),
+		mcp.WithDescription("Enable or disable drain mode for a node. Disabling it makes the node eligible for scheduling again"),
 		mcp.WithString("node_id",
 			mcp.Required(),
 			mcp.Description("The ID of the node to drain"),

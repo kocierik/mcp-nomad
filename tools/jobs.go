@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"math"
 	"strings"
 
 	"github.com/kocierik/mcp-nomad/types"
@@ -194,6 +195,7 @@ func ListJobsHandler(client utils.JobAPI, logger *log.Logger) func(context.Conte
 		type EnhancedJobDetail struct {
 			ID                string                   `json:"ID"`
 			ParentID          string                   `json:"ParentID"`
+			Namespace         string                   `json:"Namespace"`
 			Name              string                   `json:"Name"`
 			Type              string                   `json:"Type"`
 			Priority          int                      `json:"Priority"`
@@ -224,6 +226,7 @@ func ListJobsHandler(client utils.JobAPI, logger *log.Logger) func(context.Conte
 			item := EnhancedJobDetail{
 				ID:                stub.ID,
 				ParentID:          stub.ParentID,
+				Namespace:         stub.Namespace,
 				Name:              stub.Name,
 				Type:              stub.Type,
 				Priority:          stub.Priority,
@@ -231,7 +234,7 @@ func ListJobsHandler(client utils.JobAPI, logger *log.Logger) func(context.Conte
 				StatusDescription: stub.StatusDescription,
 				CreateIndex:       stub.CreateIndex,
 				ModifyIndex:       stub.ModifyIndex,
-				JobModifyIndex:    stub.ModifyIndex,
+				JobModifyIndex:    stub.JobModifyIndex,
 				JobSummary:        stub.Nested,
 			}
 			detailedJobs = append(detailedJobs, item)
@@ -361,6 +364,9 @@ func ScaleJobHandler(client utils.JobAPI, logger *log.Logger) func(context.Conte
 		count, ok := arguments["count"].(float64)
 		if !ok {
 			return mcp.NewToolResultError("count is required"), nil
+		}
+		if count != math.Trunc(count) {
+			return mcp.NewToolResultError("count must be a whole number"), nil
 		}
 
 		namespace := utils.EffectiveToolNamespace(arguments)

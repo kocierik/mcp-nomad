@@ -8,8 +8,11 @@ import (
 	"crypto/x509/pkix"
 	"encoding/pem"
 	"math/big"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"sync"
 	"testing"
 	"time"
 
@@ -121,4 +124,31 @@ func TestBuildTLSConfig_CACert(t *testing.T) {
 	t.Setenv("NOMAD_CACERT", keyPath)
 	_, err = buildTLSConfig()
 	assert.ErrorContains(t, err, "no PEM certificate")
+}
+
+func TestBuildTLSConfig_SkipVerify(t *testing.T) {
+	for value, want := range map[string]bool{"": false, "true": true, "1": true, "false": false, "0": false} {
+		t.Setenv("NOMAD_SKIP_VERIFY", value)
+		cfg, err := buildTLSConfig()
+		require.NoError(t, err, value)
+		assert.Equal(t, want, cfg.InsecureSkipVerify, value)
+	}
+	t.Setenv("NOMAD_SKIP_VERIFY", "maybe")
+	_, err := buildTLSConfig()
+	assert.ErrorContains(t, err, "NOMAD_SKIP_VERIFY")
+}
+
+// Meaningful with -race: over HTTP, bootstrap_acl_token changes the token while other calls read it.
+func TestSetToken_IsSafeDuringRequests(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte(`[]`)) }))
+	defer server.Close()
+	client, err := NewNomadClient(server.URL, "old")
+	require.NoError(t, err)
+
+	var wg sync.WaitGroup
+	for range 8 {
+		wg.Go(func() { _, _ = client.ListNodes(t.Context(), "") })
+		wg.Go(func() { client.SetToken("new") })
+	}
+	wg.Wait()
 }

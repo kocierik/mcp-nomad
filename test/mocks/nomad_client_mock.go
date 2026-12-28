@@ -35,7 +35,7 @@ type MockNomadClient struct {
 	ListJobEvaluationsFunc   func(context.Context, string, string) ([]types.Evaluation, error)
 	GetEvaluationFunc        func(context.Context, string, string) (types.Evaluation, error)
 	ListJobDeploymentsFunc   func(context.Context, string, string) ([]types.JobDeployment, error)
-	GetJobSummaryFunc        func(context.Context, string, string) (types.JobSummary, error)
+	GetJobSummaryFunc        func(context.Context, string, string) (types.JobSummaryDetails, error)
 	ListJobServicesFunc      func(context.Context, string, string) ([]types.ServiceRegistration, error)
 	GetJobVersionsFunc       func(context.Context, string, string) ([]types.Job, error)
 	ListDeploymentsFunc      func(context.Context, string) ([]types.DeploymentSummary, error)
@@ -144,11 +144,11 @@ func (m *MockNomadClient) ListJobDeployments(ctx context.Context, jobID, namespa
 	return nil, nil
 }
 
-func (m *MockNomadClient) GetJobSummary(ctx context.Context, jobID, namespace string) (types.JobSummary, error) {
+func (m *MockNomadClient) GetJobSummary(ctx context.Context, jobID, namespace string) (types.JobSummaryDetails, error) {
 	if m.GetJobSummaryFunc != nil {
 		return m.GetJobSummaryFunc(ctx, jobID, namespace)
 	}
-	return types.JobSummary{}, nil
+	return types.JobSummaryDetails{}, nil
 }
 
 func (m *MockNomadClient) ListJobServices(ctx context.Context, jobID, namespace string) ([]types.ServiceRegistration, error) {

@@ -106,6 +106,8 @@ mcp-nomad -transport=streamable-http
 
 Details: [SECURITY.md](SECURITY.md).
 
+> **Upgrading from 0.4.x:** see the [0.5.0 changelog](CHANGELOG.md#050--2026-12-28) for the new `create_variable` permission and stricter TLS checks.
+>
 > **Upgrading from 0.3.x:** HTTP transports now require `MCP_TOKEN` and listen on `127.0.0.1` by default.
 
 ## Testing with MCP Inspector
