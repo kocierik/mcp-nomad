@@ -89,10 +89,19 @@ jobs:
           enabled          = true
           bootstrap_expect = 1
         }
+        client {
+          enabled = true
+          servers = ["127.0.0.1:4647"]
+        }
+        plugin "raw_exec" {
+          config {
+            enabled = true
+          }
+        }
         EOF
         "$RUNNER_TEMP/nomad" agent -config="$RUNNER_TEMP/nomad.hcl" > "$RUNNER_TEMP/nomad.log" 2>&1 &
         for _ in $(seq 1 60); do
-          if curl -fs http://127.0.0.1:4646/v1/status/leader | grep -q 4647; then exit 0; fi
+          if curl -fs http://127.0.0.1:4646/v1/nodes | grep -q '"Status":"ready"'; then exit 0; fi
           sleep 1
         done
         cat "$RUNNER_TEMP/nomad.log"
