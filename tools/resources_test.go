@@ -38,7 +38,7 @@ func (f *fakeDynamicResourcesNomad) GetAllocation(ctx context.Context, allocID s
 	return types.Allocation{ID: allocID, TaskStates: map[string]types.TaskState{"task": {}}}, nil
 }
 
-func (f *fakeDynamicResourcesNomad) GetAllocationLogs(ctx context.Context, allocID, task, logType string, follow bool, tail, offset int64) (string, error) {
+func (f *fakeDynamicResourcesNomad) GetAllocationLogs(ctx context.Context, allocID, task, logType string, tail, offset int64) (string, error) {
 	return "allocation logs", nil
 }
 

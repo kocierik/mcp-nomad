@@ -5,8 +5,10 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"maps"
 	"net/url"
 	"os"
+	"slices"
 	"strings"
 	"time"
 
@@ -22,11 +24,6 @@ type ResourceOptions struct {
 	BuildTime      string
 	GoVersion      string
 	StartTime      time.Time
-}
-
-// RegisterResources registers all resources with the MCP server
-func RegisterResources(s *server.MCPServer, nomadClient utils.DynamicResourcesNomad, logger *log.Logger) {
-	RegisterResourcesWithOptions(s, nomadClient, logger, ResourceOptions{})
 }
 
 func RegisterResourcesWithOptions(s *server.MCPServer, nomadClient utils.DynamicResourcesNomad, logger *log.Logger, options ResourceOptions) {
@@ -246,7 +243,7 @@ func registerDynamicResources(s *server.MCPServer, nomadClient utils.DynamicReso
 	allocationLogsTemplate := mcp.NewResourceTemplate(
 		"nomad://allocations/{alloc_id}/logs",
 		"Allocation Logs",
-		mcp.WithTemplateDescription("Returns the logs for a specific allocation"),
+		mcp.WithTemplateDescription("Returns the last 100 lines of stdout and stderr for every task of an allocation"),
 		mcp.WithTemplateMIMEType("text/plain"),
 	)
 
@@ -263,28 +260,36 @@ func registerDynamicResources(s *server.MCPServer, nomadClient utils.DynamicReso
 			return nil, err
 		}
 
-		// Get the first task name from the allocation
-		var taskName string
-		for name := range alloc.TaskStates {
-			taskName = name
-			break
-		}
-
-		if taskName == "" {
+		if len(alloc.TaskStates) == 0 {
 			return nil, fmt.Errorf("no tasks found in allocation")
 		}
 
-		allocLogs, err := nomadClient.GetAllocationLogs(ctx, allocID, taskName, "stderr", false, 100, 0)
-		if err != nil {
-			logger.Printf("Error getting allocation logs: %v", err)
-			return nil, err
+		// One unreadable stream must not hide the others, so report it in place.
+		var text strings.Builder
+		var lastErr error
+		readable := false
+		for _, task := range slices.Sorted(maps.Keys(alloc.TaskStates)) {
+			for _, stream := range []string{"stdout", "stderr"} {
+				logs, err := nomadClient.GetAllocationLogs(ctx, allocID, task, stream, 100, 0)
+				if err != nil {
+					logger.Printf("Error getting allocation logs: %v", err)
+					lastErr = err
+					logs = fmt.Sprintf("(unavailable: %v)", err)
+				} else {
+					readable = true
+				}
+				fmt.Fprintf(&text, "==> %s %s <==\n%s\n", task, stream, logs)
+			}
+		}
+		if !readable {
+			return nil, lastErr
 		}
 
 		return []mcp.ResourceContents{
 			mcp.TextResourceContents{
 				URI:      request.Params.URI,
 				MIMEType: "text/plain",
-				Text:     allocLogs,
+				Text:     text.String(),
 			},
 		}, nil
 	})
@@ -358,16 +363,16 @@ func registerDynamicResources(s *server.MCPServer, nomadClient utils.DynamicReso
 		// Extract resource information
 		resources := map[string]interface{}{
 			"cpu": map[string]interface{}{
-				"total":    node.Resources.CPU,
-				"reserved": node.Reserved.CPU,
+				"total":    node.NodeResources.CPU.CPUShares,
+				"reserved": node.ReservedResources.CPU.CPUShares,
 			},
 			"memory": map[string]interface{}{
-				"total":    node.Resources.MemoryMB,
-				"reserved": node.Reserved.MemoryMB,
+				"total":    node.NodeResources.Memory.MemoryMB,
+				"reserved": node.ReservedResources.Memory.MemoryMB,
 			},
 			"disk": map[string]interface{}{
-				"total":    node.Resources.DiskMB,
-				"reserved": node.Reserved.DiskMB,
+				"total":    node.NodeResources.Disk.DiskMB,
+				"reserved": node.ReservedResources.Disk.DiskMB,
 			},
 		}
 

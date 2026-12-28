@@ -162,7 +162,7 @@ Clients that use Code Mode can orchestrate the existing tools; the structured ou
 
 ### Live tests
 
-`nomad_live_test.go` runs the full MCP server against a real Nomad API. It only runs when `NOMAD_INTEGRATION_ADDR` points to a disposable agent (it creates and deletes variables and a batch job): `NOMAD_INTEGRATION_ADDR=http://127.0.0.1:4646 make test-live`.
+`nomad_live_test.go` runs the full MCP server against a real Nomad API. It only runs when `NOMAD_INTEGRATION_ADDR` points to a disposable agent running as server and client with `raw_exec` enabled (it creates and deletes variables and jobs): `NOMAD_INTEGRATION_ADDR=http://127.0.0.1:4646 make test-live`.
 
 ## Troubleshooting
 

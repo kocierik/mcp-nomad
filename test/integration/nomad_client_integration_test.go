@@ -306,7 +306,7 @@ func TestNomadClientIntegration(t *testing.T) {
 	})
 
 	t.Run("RunJob", func(t *testing.T) {
-		result, err := client.RunJob(ctx, testdata.SampleJobSpecs["simple"], false)
+		result, err := client.RunJob(ctx, testdata.SampleJobSpecs["simple"])
 		require.NoError(t, err)
 		assert.Contains(t, result, "EvalID")
 		assert.Equal(t, "eval-123", result["EvalID"])
@@ -341,9 +341,7 @@ func TestNomadClientIntegration(t *testing.T) {
 	})
 
 	t.Run("EligibilityNode", func(t *testing.T) {
-		node, err := client.EligibilityNode(ctx, "node-1", "eligible")
-		require.NoError(t, err)
-		assert.Equal(t, "node-1", node.ID)
+		require.NoError(t, client.EligibilityNode(ctx, "node-1", "eligible"))
 	})
 
 	t.Run("ListNamespaces", func(t *testing.T) {
@@ -396,7 +394,7 @@ func TestNomadClientIntegration(t *testing.T) {
 	})
 
 	t.Run("GetAllocationLogs", func(t *testing.T) {
-		logs, err := client.GetAllocationLogs(ctx, "alloc-1", "nginx", "stdout", false, 0, 0)
+		logs, err := client.GetAllocationLogs(ctx, "alloc-1", "nginx", "stdout", 0, 0)
 		require.NoError(t, err)
 		assert.Contains(t, logs, "Starting nginx")
 		assert.Contains(t, logs, "Server started on port 80")
@@ -460,22 +458,10 @@ func TestNomadClientIntegration(t *testing.T) {
 		require.NoError(t, err)
 	})
 
-	t.Run("GetClusterLeader", func(t *testing.T) {
-		data, err := client.GetClusterLeader(ctx)
-		require.NoError(t, err)
-		assert.Contains(t, string(data), "server-1")
-	})
-
 	t.Run("ListClusterPeers", func(t *testing.T) {
 		data, err := client.ListClusterPeers(ctx)
 		require.NoError(t, err)
 		assert.Contains(t, string(data), "server-1")
-	})
-
-	t.Run("ListRegions", func(t *testing.T) {
-		data, err := client.ListRegions(ctx)
-		require.NoError(t, err)
-		assert.Contains(t, string(data), "global")
 	})
 }
 

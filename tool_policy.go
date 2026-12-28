@@ -107,7 +107,7 @@ func applyToolPolicy(s *server.MCPServer, readOnly bool) {
 			tool.OutputSchema = schema
 		}
 
-		handler := entry.Handler
+		handler := withDefaultArguments(entry.Handler)
 		if policy.structuredKind != structuredNone {
 			handler = adaptStructuredToolResult(policy.structuredKind, handler)
 		}
@@ -119,6 +119,16 @@ func applyToolPolicy(s *server.MCPServer, readOnly bool) {
 		return adapted[i].Tool.Name < adapted[j].Tool.Name
 	})
 	s.SetTools(adapted...)
+}
+
+// withDefaultArguments lets clients omit "arguments", which MCP allows, for tools without required ones.
+func withDefaultArguments(next server.ToolHandlerFunc) server.ToolHandlerFunc {
+	return func(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		if request.Params.Arguments == nil {
+			request.Params.Arguments = map[string]any{}
+		}
+		return next(ctx, request)
+	}
 }
 
 func adaptStructuredToolResult(kind structuredResultKind, next server.ToolHandlerFunc) server.ToolHandlerFunc {

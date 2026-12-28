@@ -20,7 +20,7 @@ func TestToolPolicy_ReadOnlyFiltersWritesAndPreventsWriteCalls(t *testing.T) {
 	mock.ListJobsFunc = func(context.Context, string, string) ([]types.JobSummary, error) {
 		return []types.JobSummary{{ID: "job-1", Name: "job-1"}}, nil
 	}
-	mock.RunJobFunc = func(context.Context, string, bool) (map[string]interface{}, error) {
+	mock.RunJobFunc = func(context.Context, string) (map[string]interface{}, error) {
 		calledRunJob = true
 		return map[string]interface{}{"ok": true}, nil
 	}
@@ -243,7 +243,7 @@ func TestToolPolicy_LargeNumbersPreservedUsingJSONNumber(t *testing.T) {
 
 func TestToolPolicy_AllocationLogsRemainTextOnly(t *testing.T) {
 	mock := &mocks.MockNomadClient{}
-	mock.GetAllocationLogsFunc = func(context.Context, string, string, string, bool, int64, int64) (string, error) {
+	mock.GetAllocationLogsFunc = func(context.Context, string, string, string, int64, int64) (string, error) {
 		return "hello logs", nil
 	}
 

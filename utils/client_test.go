@@ -8,8 +8,11 @@ import (
 	"crypto/x509/pkix"
 	"encoding/pem"
 	"math/big"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"sync"
 	"testing"
 	"time"
 
@@ -60,7 +63,8 @@ func TestBuildTLSConfig_MutualTLS(t *testing.T) {
 		t.Setenv("NOMAD_CLIENT_CERT", certPath)
 		t.Setenv("NOMAD_CLIENT_KEY", keyPath)
 
-		cfg := buildTLSConfig()
+		cfg, err := buildTLSConfig()
+		require.NoError(t, err)
 
 		require.Len(t, cfg.Certificates, 1, "expected exactly one client certificate to be loaded")
 		require.NotNil(t, cfg.Certificates[0].Leaf, "loaded certificate leaf should be populated")
@@ -69,35 +73,28 @@ func TestBuildTLSConfig_MutualTLS(t *testing.T) {
 		assert.Equal(t, "mcp-nomad-test-client", cfg.Certificates[0].Leaf.Subject.CommonName)
 	})
 
-	t.Run("cert without key leaves cfg.Certificates empty", func(t *testing.T) {
-		certPath, _, _ := writeSelfSignedClientCert(t, t.TempDir())
+	t.Run("cert or key alone is an error", func(t *testing.T) {
+		certPath, keyPath, _ := writeSelfSignedClientCert(t, t.TempDir())
 
-		t.Setenv("NOMAD_CLIENT_CERT", certPath)
-		t.Setenv("NOMAD_CLIENT_KEY", "")
+		for _, pair := range [][2]string{{certPath, ""}, {"", keyPath}} {
+			t.Setenv("NOMAD_CLIENT_CERT", pair[0])
+			t.Setenv("NOMAD_CLIENT_KEY", pair[1])
 
-		cfg := buildTLSConfig()
-		assert.Empty(t, cfg.Certificates)
-	})
-
-	t.Run("key without cert leaves cfg.Certificates empty", func(t *testing.T) {
-		_, keyPath, _ := writeSelfSignedClientCert(t, t.TempDir())
-
-		t.Setenv("NOMAD_CLIENT_CERT", "")
-		t.Setenv("NOMAD_CLIENT_KEY", keyPath)
-
-		cfg := buildTLSConfig()
-		assert.Empty(t, cfg.Certificates)
+			_, err := buildTLSConfig()
+			assert.ErrorContains(t, err, "must be set together")
+		}
 	})
 
 	t.Run("neither set leaves cfg.Certificates empty", func(t *testing.T) {
 		t.Setenv("NOMAD_CLIENT_CERT", "")
 		t.Setenv("NOMAD_CLIENT_KEY", "")
 
-		cfg := buildTLSConfig()
+		cfg, err := buildTLSConfig()
+		require.NoError(t, err)
 		assert.Empty(t, cfg.Certificates)
 	})
 
-	t.Run("unreadable cert file is ignored without loading a certificate", func(t *testing.T) {
+	t.Run("unreadable cert file is an error", func(t *testing.T) {
 		dir := t.TempDir()
 		missing := filepath.Join(dir, "does-not-exist.crt")
 		_, keyPath, _ := writeSelfSignedClientCert(t, dir)
@@ -105,7 +102,53 @@ func TestBuildTLSConfig_MutualTLS(t *testing.T) {
 		t.Setenv("NOMAD_CLIENT_CERT", missing)
 		t.Setenv("NOMAD_CLIENT_KEY", keyPath)
 
-		cfg := buildTLSConfig()
-		assert.Empty(t, cfg.Certificates, "a load failure must be swallowed and leave no certificate set")
+		_, err := buildTLSConfig()
+		assert.ErrorIs(t, err, os.ErrNotExist)
 	})
+}
+
+func TestBuildTLSConfig_CACert(t *testing.T) {
+	dir := t.TempDir()
+	certPath, keyPath, _ := writeSelfSignedClientCert(t, dir)
+
+	t.Setenv("NOMAD_CACERT", certPath)
+	cfg, err := buildTLSConfig()
+	require.NoError(t, err)
+	assert.NotNil(t, cfg.RootCAs)
+
+	t.Setenv("NOMAD_CACERT", filepath.Join(dir, "missing.pem"))
+	_, err = NewNomadClient("https://127.0.0.1:1", "")
+	require.ErrorIs(t, err, os.ErrNotExist)
+	assert.ErrorContains(t, err, "NOMAD_CACERT")
+
+	t.Setenv("NOMAD_CACERT", keyPath)
+	_, err = buildTLSConfig()
+	assert.ErrorContains(t, err, "no PEM certificate")
+}
+
+func TestBuildTLSConfig_SkipVerify(t *testing.T) {
+	for value, want := range map[string]bool{"": false, "true": true, "1": true, "false": false, "0": false} {
+		t.Setenv("NOMAD_SKIP_VERIFY", value)
+		cfg, err := buildTLSConfig()
+		require.NoError(t, err, value)
+		assert.Equal(t, want, cfg.InsecureSkipVerify, value)
+	}
+	t.Setenv("NOMAD_SKIP_VERIFY", "maybe")
+	_, err := buildTLSConfig()
+	assert.ErrorContains(t, err, "NOMAD_SKIP_VERIFY")
+}
+
+// Meaningful with -race: over HTTP, bootstrap_acl_token changes the token while other calls read it.
+func TestSetToken_IsSafeDuringRequests(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte(`[]`)) }))
+	defer server.Close()
+	client, err := NewNomadClient(server.URL, "old")
+	require.NoError(t, err)
+
+	var wg sync.WaitGroup
+	for range 8 {
+		wg.Go(func() { _, _ = client.ListNodes(t.Context(), "") })
+		wg.Go(func() { client.SetToken("new") })
+	}
+	wg.Wait()
 }

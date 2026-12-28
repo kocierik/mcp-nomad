@@ -56,14 +56,6 @@ func (e *NomadHTTPError) Status() int {
 	return e.StatusCode
 }
 
-// Snippet returns a one-line sanitized excerpt of the capped response body.
-func (e *NomadHTTPError) Snippet() string {
-	if e == nil {
-		return ""
-	}
-	return sanitizeErrorBodySnippet(e.body, e.truncated)
-}
-
 func sanitizeErrorBodySnippet(b []byte, truncated bool) string {
 	if len(b) == 0 {
 		if truncated {

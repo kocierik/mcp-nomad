@@ -65,23 +65,3 @@ func (c *NomadClient) ListJobDeployments(ctx context.Context, jobID, namespace s
 
 	return deployments, nil
 }
-
-// GetJobDeployment retrieves the most recent deployment for a job
-func (c *NomadClient) GetJobDeployment(ctx context.Context, jobID, namespace string) (types.JobDeployment, error) {
-	path := fmt.Sprintf("job/%s/deployment", url.PathEscape(jobID))
-
-	queryParams := make(map[string]string)
-	AddNomadNamespaceQuery(queryParams, namespace)
-
-	respBody, err := c.makeRequest(ctx, "GET", path, queryParams, nil)
-	if err != nil {
-		return types.JobDeployment{}, err
-	}
-
-	var deployment types.JobDeployment
-	if err := json.Unmarshal(respBody, &deployment); err != nil {
-		return types.JobDeployment{}, fmt.Errorf("error unmarshaling response: %v", err)
-	}
-
-	return deployment, nil
-}

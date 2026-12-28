@@ -17,8 +17,8 @@ type ACLPolicy struct {
 	Name        string `json:"name"`
 	Description string `json:"description"`
 	Rules       string `json:"rules"`
-	CreateIndex int    `json:"create_index"`
-	ModifyIndex int    `json:"modify_index"`
+	CreateIndex int    `json:"CreateIndex"`
+	ModifyIndex int    `json:"ModifyIndex"`
 }
 
 // ACLPolicyLink represents the list of policies
@@ -32,8 +32,8 @@ type ACLRole struct {
 	Name        string              `json:"name"`
 	Description string              `json:"description"`
 	Policies    []map[string]string `json:"policies"`
-	CreateIndex int                 `json:"create_index"`
-	ModifyIndex int                 `json:"modify_index"`
+	CreateIndex int                 `json:"CreateIndex"`
+	ModifyIndex int                 `json:"ModifyIndex"`
 }
 
 // ACLTokenList represents a list of ACL tokens

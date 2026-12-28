@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"math"
 	"net/url"
+	"slices"
 	"time"
 
 	"github.com/kocierik/mcp-nomad/types"
@@ -13,12 +14,7 @@ import (
 
 // ListNodes lists all nodes in the cluster
 func (c *NomadClient) ListNodes(ctx context.Context, status string) ([]types.NodeSummary, error) {
-	queryParams := make(map[string]string)
-	if status != "" {
-		queryParams["status"] = status
-	}
-
-	respBody, err := c.makeRequest(ctx, "GET", "nodes", queryParams, nil)
+	respBody, err := c.makeRequest(ctx, "GET", "nodes", nil, nil)
 	if err != nil {
 		return nil, err
 	}
@@ -26,6 +22,11 @@ func (c *NomadClient) ListNodes(ctx context.Context, status string) ([]types.Nod
 	var nodes []types.NodeSummary
 	if err := json.Unmarshal(respBody, &nodes); err != nil {
 		return nil, fmt.Errorf("error unmarshaling response: %v", err)
+	}
+
+	// Nomad has no status query parameter and ignores it, so filter here.
+	if status != "" {
+		nodes = slices.DeleteFunc(nodes, func(node types.NodeSummary) bool { return node.Status != status })
 	}
 
 	return nodes, nil
@@ -70,7 +71,8 @@ func (c *NomadClient) DrainNode(ctx context.Context, nodeID string, enable bool,
 
 	if !enable {
 		drainSpec = map[string]interface{}{
-			"DrainSpec": nil,
+			"DrainSpec":    nil,
+			"MarkEligible": true, // as `nomad node drain -disable` does
 			"Meta": map[string]string{
 				"reason": "Drain disabled via API",
 			},
@@ -93,26 +95,17 @@ func (c *NomadClient) DrainNode(ctx context.Context, nodeID string, enable bool,
 		}
 		return "Node drain enabled with no deadline", nil
 	}
-	return "Node drain disabled", nil
+	return "Node drain disabled, node eligible for scheduling", nil
 }
 
 // EligibilityNode sets scheduling eligibility on a node
-func (c *NomadClient) EligibilityNode(ctx context.Context, nodeID string, eligible string) (types.NodeSummary, error) {
+func (c *NomadClient) EligibilityNode(ctx context.Context, nodeID string, eligible string) error {
 	path := fmt.Sprintf("node/%s/eligibility", url.PathEscape(nodeID))
 
 	eligibilitySpec := map[string]interface{}{
 		"Eligibility": eligible,
 	}
 
-	respBody, err := c.makeRequest(ctx, "POST", path, nil, eligibilitySpec)
-	if err != nil {
-		return types.NodeSummary{}, err
-	}
-
-	var nodes types.NodeSummary
-	if err := json.Unmarshal(respBody, &nodes); err != nil {
-		return types.NodeSummary{}, fmt.Errorf("error unmarshaling response: %v", err)
-	}
-
-	return nodes, nil
+	_, err := c.makeRequest(ctx, "POST", path, nil, eligibilitySpec)
+	return err
 }

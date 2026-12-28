@@ -67,7 +67,7 @@ Other ways to install; then use `"command": "mcp-nomad"` with the same `env`:
 | Sentinel | `list_sentinel_policies`, `get_sentinel_policy` | `create_sentinel_policy`, `delete_sentinel_policy` |
 | Cluster | `get_cluster_leader`, `list_cluster_peers`, `list_regions` | |
 
-With `-read-only` the write column is not available at all. Whatever the mode, the Nomad ACLs attached to `NOMAD_TOKEN` decide what is actually allowed: use a token with only the permissions you want the assistant to have.
+With `-read-only` the write column is not available at all. Whatever the mode, the Nomad ACLs attached to `NOMAD_TOKEN` decide what is actually allowed: use a token with only the permissions you want the assistant to have. Read tools can still show secrets the token can read, such as variable values and task environment variables; only the `SecretID` of ACL tokens is hidden.
 
 The server also provides resources (job specs and history, node status, allocation status and logs) and prompts.
 
@@ -106,6 +106,8 @@ mcp-nomad -transport=streamable-http
 
 Details: [SECURITY.md](SECURITY.md).
 
+> **Upgrading from 0.4.x:** see the [0.5.0 changelog](CHANGELOG.md#050--2026-12-28) for the new `create_variable` permission and stricter TLS checks.
+>
 > **Upgrading from 0.3.x:** HTTP transports now require `MCP_TOKEN` and listen on `127.0.0.1` by default.
 
 ## Testing with MCP Inspector

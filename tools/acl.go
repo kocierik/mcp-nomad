@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"strings"
 
 	"github.com/kocierik/mcp-nomad/types"
 	"github.com/kocierik/mcp-nomad/utils"
@@ -41,6 +42,7 @@ func RegisterACLTools(s *server.MCPServer, nomadClient utils.ACLToolsDeps, logge
 			mcp.Enum("client", "management"),
 		),
 		mcp.WithArray("policies",
+			mcp.WithStringItems(),
 			mcp.Description("List of policy names to associate with the token"),
 		),
 		mcp.WithBoolean("global",
@@ -122,8 +124,9 @@ func RegisterACLTools(s *server.MCPServer, nomadClient utils.ACLToolsDeps, logge
 		mcp.WithString("description",
 			mcp.Description("Description of the role"),
 		),
-		mcp.WithString("policies",
+		mcp.WithArray("policies",
 			mcp.Required(),
+			mcp.WithStringItems(),
 			mcp.Description("List of policy names to associate with the role"),
 		),
 	)
@@ -143,6 +146,31 @@ func RegisterACLTools(s *server.MCPServer, nomadClient utils.ACLToolsDeps, logge
 		mcp.WithDescription("Bootstrap the ACL system and get the initial management token"),
 	)
 	s.AddTool(bootstrapACLTokenTool, BootstrapACLTokenHandler(nomadClient, logger))
+}
+
+// parsePolicyNames reads a list of policy names, or one comma-separated string as older clients send.
+func parsePolicyNames(value any) ([]string, error) {
+	var names []string
+	switch value := value.(type) {
+	case nil:
+	case string:
+		for _, name := range strings.Split(value, ",") {
+			if name = strings.TrimSpace(name); name != "" {
+				names = append(names, name)
+			}
+		}
+	case []any:
+		for _, item := range value {
+			name, ok := item.(string)
+			if !ok || name == "" {
+				return nil, fmt.Errorf("policies must be a list of policy names")
+			}
+			names = append(names, name)
+		}
+	default:
+		return nil, fmt.Errorf("policies must be a list of policy names")
+	}
+	return names, nil
 }
 
 // ListACLTokensHandler handles the list_acl_tokens tool request
@@ -209,13 +237,9 @@ func CreateACLTokenHandler(nomadClient utils.ACLToolsDeps, logger *log.Logger) f
 			return mcp.NewToolResultError("type is required"), nil
 		}
 
-		var policies []string
-		if policiesParam, ok := arguments["policies"].([]interface{}); ok {
-			for _, p := range policiesParam {
-				if policy, ok := p.(string); ok {
-					policies = append(policies, policy)
-				}
-			}
+		policies, err := parsePolicyNames(arguments["policies"])
+		if err != nil {
+			return mcp.NewToolResultError(err.Error()), nil
 		}
 
 		global := false
@@ -445,31 +469,9 @@ func CreateACLRoleHandler(nomadClient utils.ACLToolsDeps, logger *log.Logger) fu
 			description = desc
 		}
 
-		policiesParam, ok := arguments["policies"]
-		if !ok || policiesParam == nil {
-			return mcp.NewToolResultError("Specify at least one policy"), nil
-		}
-
-		var policyNames []string
-
-		if policiesArray, ok := policiesParam.([]interface{}); ok {
-			for _, p := range policiesArray {
-				if policyStr, ok := p.(string); ok && policyStr != "" {
-					policyNames = append(policyNames, policyStr)
-				}
-			}
-		} else if policyStr, ok := policiesParam.(string); ok && policyStr != "" {
-			policyNames = append(policyNames, policyStr)
-		} else if policyMap, ok := policiesParam.(map[string]interface{}); ok {
-			if policyArr, ok := policyMap["Policies"].([]interface{}); ok {
-				for _, p := range policyArr {
-					if pm, ok := p.(map[string]interface{}); ok {
-						if pName, ok := pm["Name"].(string); ok && pName != "" {
-							policyNames = append(policyNames, pName)
-						}
-					}
-				}
-			}
+		policyNames, err := parsePolicyNames(arguments["policies"])
+		if err != nil {
+			return mcp.NewToolResultError(err.Error()), nil
 		}
 
 		if len(policyNames) == 0 {
@@ -487,7 +489,7 @@ func CreateACLRoleHandler(nomadClient utils.ACLToolsDeps, logger *log.Logger) fu
 			Policies:    policyLinks,
 		}
 
-		role, err := nomadClient.CreateACLRole(ctx, role)
+		role, err = nomadClient.CreateACLRole(ctx, role)
 		if err != nil {
 			logger.Printf("Error creating ACL role: %v", err)
 			return mcp.NewToolResultErrorFromErr("Failed to create ACL role", err), nil

@@ -26,22 +26,26 @@
 package main
 
 import (
+	"context"
 	"flag"
 	"fmt"
 	"log"
 	"net"
 	"net/http"
 	"os"
+	"runtime/debug"
+	"strings"
 	"time"
 
 	"github.com/kocierik/mcp-nomad/prompts"
 	"github.com/kocierik/mcp-nomad/tools"
+	"github.com/kocierik/mcp-nomad/types"
 	"github.com/kocierik/mcp-nomad/utils"
 	"github.com/mark3labs/mcp-go/server"
 )
 
 var (
-	version   = "0.3.2"
+	version   = "dev" // release builds set it with -ldflags
 	buildTime = "unknown"
 	goVersion = "unknown"
 )
@@ -59,6 +63,35 @@ type toolRegistrationDeps interface {
 	utils.ClusterToolsAPI
 	utils.SentinelAPI
 	utils.DynamicResourcesNomad
+}
+
+// readOnlyNomad hides ACL token secrets: with one, a read-only client could act as that token.
+type readOnlyNomad struct {
+	toolRegistrationDeps
+}
+
+func (c readOnlyNomad) GetACLToken(ctx context.Context, accessorID string) (types.ACLToken, error) {
+	token, err := c.toolRegistrationDeps.GetACLToken(ctx, accessorID)
+	token.SecretID = ""
+	return token, err
+}
+
+// resolveVersion falls back to the module version for "go install ...@vX.Y.Z", which cannot use -ldflags.
+func resolveVersion(injected, module string) string {
+	if injected != "dev" || module == "" || module == "(devel)" {
+		return injected
+	}
+	return strings.TrimPrefix(module, "v")
+}
+
+func newMCPServer() *server.MCPServer {
+	return server.NewMCPServer(
+		"Nomad MCP",
+		version,
+		server.WithResourceCapabilities(false, true),
+		server.WithLogging(),
+		server.WithRecovery(),
+	)
 }
 
 func main() {
@@ -84,13 +117,10 @@ func main() {
 	logger := log.New(os.Stderr, "[NomadMCP] ", log.LstdFlags)
 
 	// Create MCP server
-	s := server.NewMCPServer(
-		"Nomad MCP",
-		version,
-		server.WithResourceCapabilities(true, true),
-		server.WithLogging(),
-		server.WithRecovery(),
-	)
+	if info, ok := debug.ReadBuildInfo(); ok {
+		version = resolveVersion(version, info.Main.Version)
+	}
+	s := newMCPServer()
 
 	var securityConfig httpSecurityConfig
 	if *transport == "sse" || *transport == "streamable-http" {
@@ -172,6 +202,9 @@ func main() {
 
 // Register all tools with the MCP server
 func registerToolsWithPolicy(s *server.MCPServer, nomadClient toolRegistrationDeps, logger *log.Logger, readOnly bool) {
+	if readOnly {
+		nomadClient = readOnlyNomad{nomadClient}
+	}
 	registerTools(s, nomadClient, logger)
 	applyToolPolicy(s, readOnly)
 }

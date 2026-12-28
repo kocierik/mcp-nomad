@@ -15,7 +15,8 @@ import (
 func RegisterVolumeTools(s *server.MCPServer, nomadClient utils.VolumeAPI, logger *log.Logger) {
 	// List volumes tool
 	listVolumesTool := mcp.NewTool("list_volumes",
-		mcp.WithDescription("List all volumes in a namespace"),
+		mcp.WithDescription("List host and CSI volumes in a namespace"),
+		volumeTypeOption("Only list volumes of this type (default: both)"),
 		mcp.WithString("namespace",
 			mcp.Description("Namespace to list volumes from (optional)"),
 		),
@@ -29,6 +30,7 @@ func RegisterVolumeTools(s *server.MCPServer, nomadClient utils.VolumeAPI, logge
 			mcp.Required(),
 			mcp.Description("ID of the volume to get"),
 		),
+		volumeTypeOption("Type of the volume, as shown by list_volumes (default: host)"),
 		mcp.WithString("namespace",
 			mcp.Description("Namespace of the volume (optional)"),
 		),
@@ -37,7 +39,7 @@ func RegisterVolumeTools(s *server.MCPServer, nomadClient utils.VolumeAPI, logge
 
 	// Delete volume tool
 	deleteVolumeTool := mcp.NewTool("delete_volume",
-		mcp.WithDescription("Delete a volume"),
+		mcp.WithDescription("Delete a host volume (CSI volumes are not supported)"),
 		mcp.WithString("volume_id",
 			mcp.Required(),
 			mcp.Description("ID of the volume to delete"),
@@ -49,6 +51,14 @@ func RegisterVolumeTools(s *server.MCPServer, nomadClient utils.VolumeAPI, logge
 	s.AddTool(deleteVolumeTool, DeleteVolumeHandler(nomadClient, logger))
 }
 
+func volumeTypeOption(description string) mcp.ToolOption {
+	return mcp.WithString("type", mcp.Description(description), mcp.Enum(utils.VolumeTypeHost, utils.VolumeTypeCSI))
+}
+
+func validVolumeType(volumeType string) bool {
+	return volumeType == utils.VolumeTypeHost || volumeType == utils.VolumeTypeCSI
+}
+
 // ListVolumesHandler returns a handler for listing volumes
 func ListVolumesHandler(client utils.VolumeAPI, logger *log.Logger) func(context.Context, mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 	return func(ctx context.Context, request mcp.CallToolRequest) (*mcp.CallToolResult, error) {
@@ -57,23 +67,12 @@ func ListVolumesHandler(client utils.VolumeAPI, logger *log.Logger) func(context
 			return mcp.NewToolResultError("Invalid arguments"), nil
 		}
 
-		// Get optional parameters
-		nodeID, _ := arguments["node_id"].(string)
-		pluginID, _ := arguments["plugin_id"].(string)
-		nextToken, _ := arguments["next_token"].(string)
-		perPage, _ := arguments["per_page"].(int)
-		filter, _ := arguments["filter"].(string)
-
-		// Validate node_id and plugin_id if provided
-		if nodeID != "" && len(nodeID)%2 != 0 {
-			return mcp.NewToolResultError("node_id must have an even number of hexadecimal characters"), nil
-		}
-		if pluginID != "" && len(pluginID)%2 != 0 {
-			return mcp.NewToolResultError("plugin_id must have an even number of hexadecimal characters"), nil
+		volumeType, _ := arguments["type"].(string)
+		if volumeType != "" && !validVolumeType(volumeType) {
+			return mcp.NewToolResultError("type must be host or csi"), nil
 		}
 
-		// List volumes with the specified parameters
-		volumes, err := client.ListVolumes(ctx, nodeID, pluginID, nextToken, perPage, filter)
+		volumes, err := client.ListVolumes(ctx, volumeType, utils.EffectiveToolNamespace(arguments))
 		if err != nil {
 			logger.Printf("Error listing volumes: %v", err)
 			return mcp.NewToolResultErrorFromErr("Failed to list volumes", err), nil
@@ -103,7 +102,15 @@ func GetVolumeHandler(client utils.VolumeAPI, logger *log.Logger) func(context.C
 			return mcp.NewToolResultError("volume_id is required"), nil
 		}
 
-		volume, err := client.GetVolume(ctx, volumeID)
+		volumeType, _ := arguments["type"].(string)
+		if volumeType == "" {
+			volumeType = utils.VolumeTypeHost
+		}
+		if !validVolumeType(volumeType) {
+			return mcp.NewToolResultError("type must be host or csi"), nil
+		}
+
+		volume, err := client.GetVolume(ctx, volumeType, volumeID, utils.EffectiveToolNamespace(arguments))
 		if err != nil {
 			logger.Printf("Error getting volume: %v", err)
 			return mcp.NewToolResultErrorFromErr("Failed to get volume", err), nil
@@ -132,7 +139,7 @@ func DeleteVolumeHandler(client utils.VolumeAPI, logger *log.Logger) func(contex
 			return mcp.NewToolResultError("volume_id is required"), nil
 		}
 
-		err := client.DeleteVolume(ctx, volumeID)
+		err := client.DeleteVolume(ctx, volumeID, utils.EffectiveToolNamespace(arguments))
 		if err != nil {
 			logger.Printf("Error deleting volume: %v", err)
 			return mcp.NewToolResultErrorFromErr("Failed to delete volume", err), nil

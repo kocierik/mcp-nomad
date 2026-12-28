@@ -30,12 +30,3 @@ func TestNomadHTTPError_binaryBody(t *testing.T) {
 	err := NewNomadHTTPError(500, "POST", "jobs", []byte{0xff, 0xfe, 0xfd})
 	require.Contains(t, err.Error(), "[invalid UTF-8 response]")
 }
-
-func TestCanonicalAuthorizationBearer(t *testing.T) {
-	require.Equal(t, "abc.xyz", CanonicalAuthorizationBearer("Bearer abc.xyz"))
-	require.Equal(t, "abc.xyz", CanonicalAuthorizationBearer("bearer abc.xyz"))
-	require.Equal(t, "abc.xyz", CanonicalAuthorizationBearer("  Bearer abc.xyz  "))
-	require.Equal(t, "raw-token", CanonicalAuthorizationBearer("raw-token"))
-	require.Equal(t, "", CanonicalAuthorizationBearer("   "))
-	require.Equal(t, "Basic xxx", CanonicalAuthorizationBearer("Basic xxx"))
-}

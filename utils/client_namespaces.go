@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/url"
+	"slices"
 
 	"github.com/kocierik/mcp-nomad/types"
 )
@@ -24,9 +25,19 @@ func (c *NomadClient) ListNamespaces(ctx context.Context) ([]types.Namespace, er
 	return namespaces, nil
 }
 
-// CreateNamespace creates a new namespace
+// CreateNamespace creates a new namespace. Nomad would replace an existing one, dropping its quota,
+// metadata and capabilities, so that is refused.
 func (c *NomadClient) CreateNamespace(ctx context.Context, namespace types.Namespace) error {
-	_, err := c.makeRequest(ctx, "POST", "namespace", nil, namespace)
+	existing, err := c.ListNamespaces(ctx)
+	if err != nil {
+		return err
+	}
+	// shortcut: a namespace created between this check and the write is still replaced, Nomad has no check-and-set here.
+	if slices.ContainsFunc(existing, func(ns types.Namespace) bool { return ns.Name == namespace.Name }) {
+		return fmt.Errorf("namespace %q already exists", namespace.Name)
+	}
+
+	_, err = c.makeRequest(ctx, "POST", "namespace", nil, namespace)
 	return err
 }
 

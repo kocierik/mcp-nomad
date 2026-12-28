@@ -4,6 +4,7 @@ package tools
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"log"
 
 	"github.com/kocierik/mcp-nomad/utils"
@@ -35,7 +36,7 @@ func RegisterNodeTools(s *server.MCPServer, nomadClient utils.NodeAPI, logger *l
 
 	// Drain node tool
 	drainNodeTool := mcp.NewTool("drain_node",
-		mcp.WithDescription("Enable or disable drain mode for a node"),
+		mcp.WithDescription("Enable or disable drain mode for a node. Disabling it makes the node eligible for scheduling again"),
 		mcp.WithString("node_id",
 			mcp.Required(),
 			mcp.Description("The ID of the node to drain"),
@@ -60,7 +61,8 @@ func RegisterNodeTools(s *server.MCPServer, nomadClient utils.NodeAPI, logger *l
 		),
 		mcp.WithString("eligible",
 			mcp.Required(),
-			mcp.Description("The eligibility status to set (eligible or ineligible)"),
+			mcp.Description("The eligibility status to set"),
+			mcp.Enum("eligible", "ineligible"),
 		),
 	)
 	s.AddTool(eligibilityNodeTool, EligibilityNodeHandler(nomadClient, logger))
@@ -182,13 +184,15 @@ func EligibilityNodeHandler(client utils.NodeAPI, logger *log.Logger) func(conte
 			return mcp.NewToolResultError("eligible is required"), nil
 		}
 
-		node, err := client.EligibilityNode(ctx, nodeID, eligible)
+		err := client.EligibilityNode(ctx, nodeID, eligible)
 		if err != nil {
 			logger.Printf("Error setting node eligibility: %v", err)
 			return mcp.NewToolResultErrorFromErr("Failed to set node eligibility", err), nil
 		}
 
-		nodeJSON, err := json.MarshalIndent(node, "", "  ")
+		nodeJSON, err := json.MarshalIndent(map[string]string{
+			"message": fmt.Sprintf("Node %s is now %s", nodeID, eligible),
+		}, "", "  ")
 		if err != nil {
 			return mcp.NewToolResultErrorFromErr("Failed to format node", err), nil
 		}
